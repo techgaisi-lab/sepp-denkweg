@@ -1,0 +1,45 @@
+/* Phosphorgrün auf Schwarz, in beiden Themen gleich. Knoten sitzen wie bei einer Mindmap auf ihrer Linie. */
+:root { color-scheme: dark; --bg: #010503; --g: #00E564; --hell: #DCFFE6; --text: #8FEFB0; --leise: #4FA870; --fern: #3C8357; --rot: #FF6257; --linie: #14492A }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-variant-ligatures: none; overflow: hidden }
+p { margin: 0 } a { color: inherit }
+#form, #fuss { padding: 12px 20px; position: relative; z-index: 2 } #fuss { padding-top: 8px }
+.zeile { display: flex; gap: .5ch; font-size: clamp(18px, 2.4vw, 28px); color: var(--g) }
+#satz { flex: 1; padding: 0; border: 0; background: none; color: var(--hell); font: inherit; font-weight: 700; caret-color: var(--g); outline: 0; text-overflow: ellipsis }
+.zeile:focus-within { box-shadow: 0 2px var(--g) }
+.tasten { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px }
+button, select, summary { min-height: 44px; padding: 0; border: 0; background: none; color: var(--g); font: inherit; font-weight: 700; cursor: pointer }
+.tasten button::before { content: '[ ' } .tasten button::after { content: ' ]' }
+button:hover, summary:hover { color: var(--hell) } button:disabled { color: var(--fern); cursor: default }
+select { font-weight: 400; max-width: 21ch } option { background: #03140A; color: var(--hell) }
+:focus-visible { outline: 2px solid var(--hell); outline-offset: 3px } #satz:focus-visible { outline: 0 }
+.tasten label { display: flex; align-items: center; gap: 1ch; min-height: 44px; cursor: pointer }
+input[type=checkbox] { appearance: none; width: 3ch; height: 1.45em; margin: 0; font: inherit; color: var(--g); cursor: pointer }
+input[type=checkbox]::before { content: '[ ]' } input[type=checkbox]:checked::before { content: '[x]' }
+#pegel { color: var(--g); overflow-wrap: anywhere } #pegel.fehler { color: var(--rot) }
+#text { min-height: 4.4em; max-width: 120ch; overflow-wrap: anywhere } #text b { color: var(--hell) }
+summary { display: flex; align-items: center; font-weight: 400; color: var(--leise); list-style: none } summary::-webkit-details-marker { display: none }
+details[open] p { position: absolute; left: 20px; right: 20px; bottom: 60px; background: var(--bg); padding: 12px 0; max-width: 110ch; font-size: 13px }
+
+#karte { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab } #karte:active { cursor: grabbing }
+#regen { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .17 }
+#welt { position: absolute; left: 0; top: 0; transform-origin: 0 0 } #welt.gleiten { transition: transform .6s cubic-bezier(.3, 0, .2, 1) }
+#linien { position: absolute; left: 0; top: 0; overflow: visible; fill: none; stroke-linecap: round }
+#linien path { stroke: var(--linie); stroke-width: 1.5 }
+#linien .l { stroke: var(--g); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0 }
+#linien .l.an, #linien .l.matt, #linien .l.nein { stroke-dashoffset: 0; opacity: 1 }
+#linien .l.matt { stroke: var(--fern); stroke-width: 2 } #linien .l.nein { stroke: var(--rot); stroke-width: 2.5 }
+.k { position: absolute; width: var(--w); min-height: 0; line-height: 1.25; font-weight: 400; text-align: left; color: var(--fern); transform: translateY(-100%); padding: 0 0 5px; white-space: nowrap }
+.k:hover { color: var(--hell) }
+.k b { display: block; font-size: 20px } .k small { font-size: 13px }
+.k .wert { position: absolute; left: 0; top: 100%; width: 100%; padding-top: 5px; white-space: normal; overflow-wrap: anywhere; font-size: 14px; color: var(--text) }
+.k.regel { font-size: 15px; overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px }
+.k.klein { font-size: 14px }
+.k.satz, .k.ende { white-space: normal } .k.satz b { font-size: 22px } .k.ende b { font-size: 26px; line-height: 1.15 }
+.k.matt { color: var(--leise) } .k.an { color: var(--g) } .k.an b { color: var(--hell) }
+.k.an b, .k.regel.an { text-shadow: 0 0 14px #00E564 } .k.regel.an { font-weight: 700; color: var(--hell) }
+.k.nein, .k.nein b { color: var(--rot) } .k.nein .wert { color: var(--rot) }
+.k.jetzt b { color: #fff; text-shadow: 0 0 22px #00E564, 0 0 6px #00E564 }
+@media (prefers-reduced-motion: no-preference) { #linien .l { transition: stroke-dashoffset .5s ease-out } .k { transition: color .25s } }
+@media (max-width: 620px) { #form, #fuss { padding-inline: 16px } .tasten { column-gap: 16px } #text { font-size: 14px } .tasten label, .tasten button, select { font-size: 13px } select { max-width: 13ch } .tasten { column-gap: 12px } }
+@media (min-width: 900px) { #text { min-height: 2.9em } #form, #fuss { padding-block: 6px } }

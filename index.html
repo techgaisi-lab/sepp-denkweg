@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sepps Denkweg</title>
+<meta name="claude:search" content="Mindmap der Sprach-App Sepp. Man tippt oder spricht einen Satz, dann läuft er Schritt für Schritt durch verbundene Knoten: Hören, Weckwort, Bereinigen, Entscheiden, Angaben, Abgleich, Ausführen, Ergebnis. Verworfene Wege werden rot, der gewählte Weg leuchtet. Schwarzer Grund, grüne Matrix-Schrift. Auch: Entscheidungsbaum, Intent-Karte.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="karte.css">
+</head>
+<body>
+<form id="form">
+  <div class="zeile"><label for="satz" aria-label="Satz an Sepp">&gt;</label><input id="satz" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" value="sepp brauch ich morgen in zwettl einen schirm"></div>
+  <div class="tasten">
+    <button type="submit">Los</button>
+    <button type="button" id="mikro">Einsprechen</button>
+    <select id="beispiel" aria-label="Beispielsatz wählen"></select>
+    <label><input type="checkbox" id="seite"> Website ist offen</label>
+    <label><input type="checkbox" id="wecken"> nur mit „Sepp“</label>
+  </div>
+  <p id="pegel" role="status"></p>
+</form>
+<div id="karte" aria-label="Karte der Verarbeitung"><canvas id="regen" aria-hidden="true"></canvas><div id="welt"><svg id="linien" aria-hidden="true"></svg></div></div>
+<div id="fuss">
+  <p id="text" aria-live="polite"></p>
+  <div class="tasten">
+    <button type="button" id="zurueck">Zurück</button>
+    <button type="button" id="weiter">Weiter</button>
+    <button type="button" id="spielen">Abspielen</button>
+    <button type="button" id="ganz">Ganze Karte</button>
+    <details><summary>Info</summary><p>Gerechnet wird mit intent.js und places.js aus Sepp <span id="version"></span>. Zum Einsprechen läuft Vosk mit demselben Sprachmodell wie am Tablet, aber in einer älteren Bibliotheksversion. Der Ton bleibt in diesem Browser. Am Tablet gelernte Weckwörter fehlen hier. Vosk und Modell: Alpha Cephei, Apache 2.0, über <a href="https://github.com/ccoreilly/vosk-browser">vosk-browser</a>. Ortsnamen: Statistik Austria über <a href="https://github.com/bresu/oe_gemeinden">oe_gemeinden</a>, CC BY-SA 4.0.</p></details>
+  </div>
+</div>
+<script src="daten.js"></script>
+<script src="spur.js"></script>
+<script src="app/places-data.js"></script>
+<script src="app/places.js"></script>
+<script src="app/intent.js"></script>
+<script src="wecken.js"></script>
+<script src="analyse.js"></script>
+<script src="mikrofon.js"></script>
+<script src="karte.js"></script>
+</body>
+</html>
