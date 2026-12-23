@@ -6,20 +6,22 @@
   function evid(e) { return '<b>„' + esc(e.hit) + '“</b> in ' + esc(e.rule) + (e.line ? ' (intent.js, Zeile ' + e.line + ')' : ''); }
 
   // ---------- Bauplan: jeder Knoten mit Platz, jede Verbindung ----------
-  var K = {}, L = {}, BREIT = 1800, HOCH = 900;
+  var K = {}, L = {}, BREIT = 2080, HOCH = 960;
   function knoten(id, x, y, w, titel, fach, art) { K[id] = { id: id, x: x, y: y, w: w, titel: titel, fach: fach, art: art || '' }; }
   function linie(a, b, art) { L[a + '>' + b] = { a: a, b: b, art: art }; }
   // links: der Satz kommt herein
-  knoten('satz', 240, 160, 230, 'Dein Satz', '', 'satz');
-  knoten('hoeren', 240, 330, 230, '1 Hören', 'Speech Recognition');
-  knoten('wecken', 240, 510, 230, '2 Weckwort', 'Wake Word Detection');
-  knoten('rein', 240, 690, 230, '3 Bereinigen', 'Normalizer');
-  linie('satz', 'hoeren', 'stamm'); linie('hoeren', 'wecken', 'stamm'); linie('wecken', 'rein', 'stamm');
-  [['free', 262, 'FREE frei'], ['narrow', 318, 'WEATHER Wetter'], ['cmd', 374, 'COMMAND Befehl']].forEach(function (x) { knoten(x[0], 0, x[1], 180, x[2], '', 'klein'); linie('hoeren', x[0], 'links'); });
-  [['still', 474, 'ohne „Sepp“: still'], ['warten', 530, 'nur „Sepp“: wartet']].forEach(function (x) { knoten(x[0], 0, x[1], 180, x[2], '', 'klein'); linie('wecken', x[0], 'links'); });
-  knoten('leer', 0, 690, 180, 'nichts übrig', '', 'klein'); linie('rein', 'leer', 'links');
+  knoten('satz', 240, 130, 230, 'Dein Satz', '', 'satz');
+  knoten('hoeren', 240, 290, 230, '1 Hören', 'Speech Recognition');
+  knoten('wecken', 240, 450, 230, '2 Weckwort', 'Wake Word Detection');
+  knoten('notfall', 240, 610, 230, '3 Notfall', 'Emergency Rules');
+  knoten('rein', 240, 770, 230, '4 Bereinigen', 'Normalizer');
+  linie('satz', 'hoeren', 'stamm'); linie('hoeren', 'wecken', 'stamm'); linie('wecken', 'notfall', 'stamm'); linie('notfall', 'rein', 'stamm');
+  [['free', 226, 'FREE frei'], ['narrow', 282, 'WEATHER Wetter'], ['cmd', 338, 'COMMAND Befehl']].forEach(function (x) { knoten(x[0], 0, x[1], 180, x[2], '', 'klein'); linie('hoeren', x[0], 'links'); });
+  [['still', 420, 'ohne „Sepp“: still'], ['warten', 476, 'nur „Sepp“: wartet']].forEach(function (x) { knoten(x[0], 0, x[1], 180, x[2], '', 'klein'); linie('wecken', x[0], 'links'); });
+  knoten('rettung', 0, 610, 180, 'Notfall: Rettung', '', 'klein'); linie('notfall', 'rettung', 'links');
+  knoten('leer', 0, 770, 180, 'nichts übrig', '', 'klein'); linie('rein', 'leer', 'links');
   // Mitte: Entscheidung mit allen Abzweigungen
-  knoten('wahl', 540, 470, 170, '4 Entscheiden', 'Intent Classifier'); linie('rein', 'wahl');
+  knoten('wahl', 540, 470, 170, '5 Entscheiden', 'Intent Classifier'); linie('rein', 'wahl');
   var KLASSEN = [
     ['weather', 'Wetter?', 'WEATHER', 'Wetter zeigen', [['CORE', 'klares Wort'], ['STRONG', 'starkes Wort'], ['WEAK', 'schwaches Wort'], ['CONTEXT', 'Zeit, Frage'], ['IDIOM', 'Redewendung'], ['MEDIA', 'Medien'], ['INDOOR', 'im Haus'], ['BODY', 'Befinden'], ['STATEMENT_START', 'Aussage'], ['MUSTER', 'Satzbau']]],
     ['time', 'Uhrzeit?', 'TIME', 'Uhrzeit zeigen', [['TIME', 'Uhrzeit-Muster']]],
@@ -27,7 +29,7 @@
     ['browser', 'Steuern?', 'BROWSER_NAV', 'Seite steuern', [['NAV', 'weiter, zu, rauf']]],
     ['schnapsen', 'Schnapsen?', 'GAME', 'Schnapsen starten', [['GAME', 'Spielwort'], ['GAME_ASR', 'Verhörer'], ['GAME_VETO', 'Veto'], ['MUSTER', 'Satzbau']]],
     ['web', 'Internet?', 'WEB', 'Website, Suche', [['OPEN', 'öffnen'], ['SEARCH', 'suchen'], ['QUESTION', 'Wissensfrage'], ['PERSONAL', 'Persönliches'], ['PRIVATE_Q', 'Privates'], ['HOUSE', 'im Haus'], ['MUSTER', 'Adresse']]],
-    ['unknown', 'Sonst', 'FALLBACK', 'Kann ich nicht', []]
+    ['unknown', 'Sonst', 'FALLBACK', 'Kein Befehl', []]
   ];
   var BEDEUTET = { CORE: 'Eindeutige Wetterwörter. Eines genügt.', STRONG: 'Starke Wetterwörter. Eines genügt, wenn kein Veto greift.', WEAK: 'Schwache Wetterwörter. Sie zählen nur zusammen mit CONTEXT.', CONTEXT: 'Zeitangabe oder Frageform.', IDIOM: 'Veto: Redewendungen, die nur nach Wetter klingen.', MEDIA: 'Veto: Filme, Lieder und andere Medien.', INDOOR: 'Veto: Dinge im Haus oder am Körper.', BODY: 'Veto: eigenes Befinden.', STATEMENT_START: 'Veto: Der Satz beginnt wie eine Aussage, nicht wie eine Frage.',
     MUSTER: 'Weitere Satzmuster ohne eigene Wortliste.', TIME: 'Muster für die Frage nach der Uhrzeit.', DATE: 'Muster für die Frage nach Tag oder Datum.', NAV: 'Befehle für die offene Website. Nur aktiv, wenn eine offen ist.', GAME: 'Wörter für das Kartenspiel.', GAME_ASR: 'Bekannte Verhörer für „schnapsen“.', GAME_VETO: 'Veto: Es geht nicht ums Kartenspiel.', OPEN: 'Wunsch, eine Seite zu öffnen.', SEARCH: 'Wunsch, etwas zu suchen.', QUESTION: 'Allgemeine Wissensfrage.', PERSONAL: 'Veto: persönliche Dinge gehen nicht ins Internet.', PRIVATE_Q: 'Veto: private Fragen gehen nicht ins Internet.', HOUSE: 'Veto: Dinge im Haus.' };
@@ -41,18 +43,25 @@
     linie('tun-' + k[0], 'angaben');
     y += h;
   });
-  HOCH = y + 10;
   // rechts: aus der Entscheidung wird eine Handlung
-  knoten('angaben', 1520, 200, 280, '5 Angaben', 'Slot Filling');
-  knoten('abgleich', 1520, 390, 280, '6 Abgleich', 'Hypothesis Fusion');
-  knoten('tun', 1520, 540, 280, '7 Ausführen', 'Dispatch');
-  knoten('ende', 1520, 770, 280, 'Ergebnis', '', 'ende');
-  linie('angaben', 'abgleich', 'stamm'); linie('abgleich', 'tun', 'stamm'); linie('tun', 'ende', 'stamm');
+  knoten('angaben', 1520, 120, 280, '6 Angaben', 'Slot Filling');
+  knoten('abgleich', 1520, 290, 280, '7 Abgleich', 'Hypothesis Fusion');
+  knoten('verstehen', 1520, 450, 280, '8 Verstehen', 'Sentence Embedding');
+  knoten('tun', 1520, 610, 280, '9 Ausführen', 'Dispatch');
+  knoten('ende', 1520, 810, 280, 'Ergebnis', '', 'ende');
+  knoten('ja', 1540, 850, 260, 'Ja: Schnapsen starten', '', 'klein'); knoten('nein', 1540, 885, 260, 'Nein: zurück zur Uhr', '', 'klein');
+  linie('angaben', 'abgleich', 'stamm'); linie('abgleich', 'verstehen', 'stamm'); linie('verstehen', 'tun', 'stamm'); linie('tun', 'ende', 'stamm');
+  linie('ende', 'ja', 'stamm'); linie('ende', 'nein', 'stamm');
+  // Abkürzungen: Ein Notfall überspringt alles, ein leerer Satz überspringt die Entscheidung
+  linie('rein', 'verstehen', 'unten'); L['rein>verstehen'].tief = 935; linie('notfall', 'ende', 'unten'); L['notfall>ende'].tief = 955;
+  // Die Themen, die das Satzmodell kennt
+  window.THEMEN.forEach(function (t, i) { knoten('thema-' + i, 1890, 36 + i * 28, 190, t.name, '', 'regel'); linie('verstehen', 'thema-' + i); });
 
   // ---------- Zeichnen ----------
   function pfad(l) {
     var a = K[l.a], b = K[l.b];
     if (l.art === 'stamm') return 'M' + (a.x + a.w) + ' ' + a.y + 'H' + a.x + 'C' + (a.x - 26) + ' ' + a.y + ' ' + (b.x - 26) + ' ' + b.y + ' ' + b.x + ' ' + b.y + 'H' + (b.x + b.w);
+    if (l.art === 'unten') { var r = a.x + a.w; return 'M' + r + ' ' + a.y + 'C' + (r + 40) + ' ' + a.y + ' ' + (r + 10) + ' ' + l.tief + ' ' + (r + 60) + ' ' + l.tief + 'H' + (b.x - 70) + 'C' + (b.x - 20) + ' ' + l.tief + ' ' + (b.x - 50) + ' ' + b.y + ' ' + b.x + ' ' + b.y + 'H' + (b.x + b.w); }
     var x1 = l.art === 'links' ? a.x : a.x + a.w, x2 = l.art === 'links' ? b.x + b.w : b.x, m = (x1 + x2) / 2;
     return 'M' + x1 + ' ' + a.y + 'C' + m + ' ' + a.y + ' ' + m + ' ' + b.y + ' ' + x2 + ' ' + b.y + 'H' + (l.art === 'links' ? b.x : b.x + b.w);
   }
@@ -72,6 +81,8 @@
   }
   function allgemein(k) {
     var r = k.id.split('-');
+    if (r[0] === 'thema') { var t = window.THEMEN[r[1]]; return '<b>Thema ' + esc(t.name) + '.</b> ' + (t.antwort ? 'Sepp antwortet: „' + esc(t.antwort) + '“ ' : 'Gegenbeispiele ohne Antwort. ') + t.saetze.length + ' Beispielsätze, zum Beispiel ' + t.saetze.slice(0, 3).map(function (s) { return '„' + esc(s) + '“'; }).join(', ') + '.'; }
+    if (k.id === 'ja' || k.id === 'nein') return '<b>' + esc(k.titel) + '.</b> Diese Antworten zählen, wenn sie höchstens fünf Wörter haben: ' + esc(S[k.id].split('(')[1].replace(/^\?:/, '').split(')')[0].replace(/\|/g, ', ').replace(/aa\?/g, 'a, naa').replace(/e\?/g, 'e')) + '.';
     if (k.art === 'regel') return '<b>' + r[1] + '</b> ' + BEDEUTET[r[1]];
     return '<b>' + esc(k.titel) + '</b> ' + (k.fach ? k.fach + '. ' : '') + 'In diesem Lauf nicht erreicht.';
   }
@@ -82,7 +93,7 @@
   function kurz(t, n) { return t.length > n ? t.slice(0, n - 1) + '…' : t; }
   function plane() {
     var o = { seite: $('seite').checked, wecken: $('wecken').checked, eng: asr ? worte(asr.narrow) : eng, bef: asr ? worte(asr.cmd) : '' };
-    var e = W.lauf(satz.value, o), end = W.ende(e.r, o), out = [];
+    var e = W.lauf(satz.value, o), sm = W.satz(e, werte), end = W.ende(sm.r, o), out = [];
     info = {};
     function schritt(text, haupt) { var s = { text: text, haupt: haupt, k: [], l: [] }; out.push(s); return s; }
     function k(s, id, art, inhalt, wert, detail) { s.k.push([id, art, inhalt, wert]); info[id] = detail || s.text; }
@@ -108,14 +119,21 @@
     s.l.push(['hoeren>wecken', 'an']); k(s, 'wecken', kind === 'still' ? 'nein' : 'an', '', e.wake ? '„' + esc(e.wake.word) + '“ gefunden' : 'keines gefunden');
     if (kind === 'still' || kind === 'warten') { s.l.push(['wecken>' + kind, kind === 'still' ? 'nein' : 'an']); k(s, kind, kind === 'still' ? 'nein' : 'an'); schluss(kind); return out; }
 
-    s = schritt('<b>Schritt 3, Bereinigen.</b> ' + (e.norm.fixes.length ? 'Verhörer korrigiert: ' + e.norm.fixes.map(evid).join(', ') + '. ' : '') + (e.norm.t === e.text ? 'Nichts zu ändern.' : 'Aus „' + esc(e.text) + '“ wird <b>„' + esc(e.norm.t) + '“</b>.'), 'rein');
-    s.l.push(['wecken>rein', 'an']); k(s, 'rein', 'an', '', esc(kurz(e.norm.t || '(leer)', 74)));
+    s = schritt('<b>Schritt 3, Notfall.</b> ' + (e.notfall ? '<b>„' + esc(e.notfall) + '“</b> ist ein Notfallwort. Sepp überspringt alles andere, auch das Satzmodell.' : 'Feste Regeln prüfen zuerst, ob jemand Hilfe braucht. Kein Treffer.'), 'notfall');
+    s.l.push(['wecken>notfall', 'an']); k(s, 'notfall', 'an', '', e.notfall ? '„' + esc(kurz(e.notfall, 40)) + '“' : 'kein Notfall');
+    if (e.notfall) {
+      s.l.push(['notfall>rettung', 'an']); k(s, 'rettung', 'an');
+      schluss(''); out[out.length - 1].l.push(['notfall>ende', 'an']); return out;
+    }
+
+    s = schritt('<b>Schritt 4, Bereinigen.</b> ' + (e.norm.fixes.length ? 'Verhörer korrigiert: ' + e.norm.fixes.map(evid).join(', ') + '. ' : '') + (e.norm.t === e.text ? 'Nichts zu ändern.' : 'Aus „' + esc(e.text) + '“ wird <b>„' + esc(e.norm.t) + '“</b>.'), 'rein');
+    s.l.push(['notfall>rein', 'an']); k(s, 'rein', 'an', '', esc(kurz(e.norm.t || '(leer)', 74)));
 
     var m = W.matrix(e), zeilen = {}; m.rows.forEach(function (r) { zeilen[r.name] = r; });
     var dran = e.gates.filter(function (g) { return g.state !== 'skip'; });
-    if (!dran.length) { s.l.push(['rein>leer', 'nein']); k(s, 'leer', 'nein'); }
+    if (!dran.length) { s.l.push(['rein>leer', 'matt']); k(s, 'leer', 'matt'); }
     else {
-      s = schritt('<b>Schritt 4, Entscheiden.</b> Sepp prüft die Abzweigungen von oben nach unten. Die erste, die passt, gewinnt.', 'wahl');
+      s = schritt('<b>Schritt 5, Entscheiden.</b> Sepp prüft die Abzweigungen von oben nach unten. Die erste, die passt, gewinnt.', 'wahl');
       s.l.push(['rein>wahl', 'an']); k(s, 'wahl', 'an', '', 'erste passende gewinnt');
     }
     dran.forEach(function (g) {
@@ -141,7 +159,7 @@
       if (ja) {
         if (!plan[4].length) s.l.push([g.id + '>tun-' + g.id, 'an']);
         else if (!treffer) { var id = g.id + '-' + plan[4][0][0]; s.l.push([g.id + '>' + id, 'an'], [id + '>tun-' + g.id, 'an']); k(s, id, 'an'); }
-        k(s, 'tun-' + g.id, g.id === 'unknown' ? 'nein' : 'an');
+        k(s, 'tun-' + g.id, 'an');
         s.sieger = g.id;
       }
     });
@@ -149,16 +167,33 @@
     var sieger = dran.length && dran[dran.length - 1].state === 'match' ? dran[dran.length - 1].id : '';
     if (sieger) {
       var NAME = { place: 'Ort', day: 'Tag', topic: 'Thema', past: 'vergangen', action: 'Befehl', query: 'Suche', url: 'Adresse' }, WERT = { 'null': 'keiner', 'true': 'ja' };
-      s = schritt('<b>Schritt 5, Angaben.</b> ' + (e.slots.length ? e.slots.map(function (x) { return NAME[x.k] + ': <b>' + esc(WERT[x.v] || x.v) + '</b> ' + (x.ev ? 'aus ' + evid(x.ev) + '. ' : '') + esc(x.note || ''); }).join(' ') : 'Dieser Weg braucht keine Angaben aus dem Satz.'), 'angaben');
+      s = schritt('<b>Schritt 6, Angaben.</b> ' + (e.slots.length ? e.slots.map(function (x) { return NAME[x.k] + ': <b>' + esc(WERT[x.v] || x.v) + '</b> ' + (x.ev ? 'aus ' + evid(x.ev) + '. ' : '') + esc(x.note || ''); }).join(' ') : 'Dieser Weg braucht keine Angaben aus dem Satz.'), 'angaben');
       s.l.push(['tun-' + sieger + '>angaben', 'an']);
       k(s, 'angaben', 'an', '', e.slots.map(function (x) { return NAME[x.k] + ' ' + esc(x.k === 'day' ? x.note.split(', Standard')[0].replace(/^.*\. (?=\S)/, '') : x.k === 'place' && x.v === 'null' ? 'Standort' : WERT[x.v] || kurz(x.v, 28)); }).join('<br>') || 'keine nötig');
-      s = schritt('<b>Schritt 6, Abgleich.</b> ' + (e.fusion ? esc(e.fusion.note) : 'Beim Tippen gibt es nur eine Hypothese. Nichts abzugleichen.'), 'abgleich');
+      s = schritt('<b>Schritt 7, Abgleich.</b> ' + (e.fusion ? esc(e.fusion.note) : 'Beim Tippen gibt es nur eine Hypothese. Nichts abzugleichen.'), 'abgleich');
       s.l.push(['angaben>abgleich', 'an']); k(s, 'abgleich', 'an', '', e.fusion ? e.fusion.who + ' zählt' : 'nur eine Hypothese');
-      s = schritt('<b>Schritt 7, Ausführen.</b> <b>' + esc(end.call) + '</b> ' + esc(end.then), 'tun');
-      s.l.push(['abgleich>tun', 'an']); k(s, 'tun', 'an', '', esc(kurz(end.call.replace(/\\u0001/g, ' | '), 90)));
-      s = schritt('<b>Ergebnis: ' + esc(end.was) + '</b> Der Weg leuchtet grün. Tipp auf einen Knoten, um zu sehen, was dort passiert ist.', 'ende');
-      s.l.push(['tun>ende', 'an']); k(s, 'ende', end.cls === 'FALLBACK' ? 'nein' : 'an', end.was);
-    } else schluss('leer');
+    }
+    if (!sieger && !sm.gefragt) { schluss('leer'); return out; }
+
+    // Satzmodell: gefragt wird nur, wenn kein klarer Befehl erkannt wurde
+    var da = sm.wert !== undefined, zahl = function (w) { return w.toFixed(3).replace('.', ','); }, gilt = sm.r !== e.r;
+    s = schritt('<b>Schritt 8, Verstehen.</b> ' + (!sm.gefragt ? 'Der Befehl ist klar, das Satzmodell wird nicht gefragt.'
+      : !da ? 'Hier fragt Sepp in der App das Satzmodell nach dem ähnlichsten Beispielsatz. ' + (S.satzModell ? 'Drück auf <b>Satzmodell laden</b>, dann rechnet die Karte mit. Bis dahin kann das Ergebnis anders sein als in der App.' : 'In dieser Fassung fehlt es, auf der <a href="https://techgaisi-lab.github.io/sepp-denkweg/" target="_blank" rel="noopener">Website</a> rechnet es mit.')
+      : 'EmbeddingGemma 2 vergleicht mit ' + window.SeppSatz.ANZAHL + ' Beispielsätzen. Am ähnlichsten: <b>„' + esc(sm.satz) + '“</b> (' + esc(window.THEMEN[sm.thema].name) + ') mit <b>' + zahl(sm.wert) + '</b>. Nötig sind ' + zahl(sm.grenze) + '. ' +
+        (gilt ? 'Das reicht, die Antwort kommt vom Satzmodell.' : sm.wert >= sm.grenze ? 'Dieses Thema hat keine Antwort, es bleibt beim Ergebnis der Regeln.' : 'Das reicht nicht, es bleibt beim Ergebnis der Regeln.')), 'verstehen');
+    s.l.push([sieger ? 'abgleich>verstehen' : 'rein>verstehen', 'an']);
+    k(s, 'verstehen', sm.gefragt && da ? 'an' : 'matt', '', !sm.gefragt ? 'nicht gefragt' : !da ? 'Modell nicht geladen' : zahl(sm.wert) + (gilt ? ' reicht, nötig ' : ', nötig ') + zahl(sm.grenze) + '<br>„' + esc(kurz(sm.satz, 30)) + '“');
+    if (da) sm.themen.forEach(function (w, i) {
+      var id = 'thema-' + i, art = i !== sm.thema ? 'matt' : gilt ? 'an' : 'nein';
+      s.l.push(['verstehen>' + id, art]); k(s, id, art, window.THEMEN[i].name + ' ' + w.toFixed(2).replace('.', ','), '', '<b>Ähnlichkeit ' + zahl(w) + '.</b> ' + allgemein(K[id]));
+    });
+
+    s = schritt('<b>Schritt 9, Ausführen.</b> <b>' + esc(end.call) + '</b> ' + esc(end.then), 'tun');
+    s.l.push(['verstehen>tun', 'an']); k(s, 'tun', 'an', '', esc(kurz(end.call.replace(/\\u0001/g, ' | '), 90)));
+    var offen = sm.gefragt && !da;
+    s = schritt('<b>' + (offen ? 'Ergebnis ohne Satzmodell: ' : 'Ergebnis: ') + esc(end.was) + '</b> ' + (offen ? 'Mit Satzmodell kann Sepp hier anders antworten.' : sm.r.kind === 'frage' ? esc(end.then) : 'Der Weg leuchtet grün. Tipp auf einen Knoten, um zu sehen, was dort passiert ist.'), 'ende');
+    s.l.push(['tun>ende', 'an']); k(s, 'ende', /FALLBACK|EMPTY/.test(end.cls) ? 'nein' : 'an', end.was);
+    if (sm.r.kind === 'frage') ['ja', 'nein'].forEach(function (x) { s.l.push(['ende>' + x, 'an']); k(s, x, 'an', '', '', allgemein(K[x])); });
     return out;
   }
 
@@ -182,7 +217,48 @@
     uhr = setTimeout(takt, pos === 0 ? 900 : 1500);
   }
   function spiele() { halt(); if (!schritte.length) return zeige(-1); if (pos >= schritte.length - 1) zeige(-1); $('spielen').textContent = 'Pause'; regen(true); takt(); }
-  function los() { halt(); schritte = plane(); pos = -1; if (calm.matches) { zeige(schritte.length - 1); return; } zeige(-1); spiele(); }
+  // ---------- Satzmodell ----------
+  var werte = null, rechner = null, bereit = false, warten = {}, nr = 0, lauf = 0;
+  function modellInfo(t, bad) { $('pegel').textContent = t; $('pegel').className = bad ? 'fehler' : ''; }
+  function ladeModell() {
+    if (rechner) return;
+    $('modell').disabled = true;
+    rechner = new Worker('satz-arbeiter.js', { type: 'module' });
+    rechner.onerror = function (e) { rechner.terminate(); rechner = null; $('modell').disabled = false; modellInfo('Satzmodell startet nicht: ' + (e.message || 'Der Browser unterstützt es nicht.'), true); };
+    rechner.onmessage = function (e) {
+      var m = e.data;
+      if (m.typ === 'stand') modellInfo('Lade Satzmodell, ' + Math.round(m.da / 1e6) + ' von ' + Math.round(m.alle / 1e6) + ' MB (nur beim ersten Mal)');
+      if (m.typ === 'startet') modellInfo('Starte Satzmodell');
+      if (m.typ === 'bereit') { bereit = true; $('modell').hidden = true; modellInfo(''); if (schritte.length && !window.seppMikrofon.an()) los(); }
+      if (m.typ === 'werte' && warten[m.nr]) { warten[m.nr](m.werte); delete warten[m.nr]; }
+      if (m.typ === 'fehler') {
+        rechner.terminate(); rechner = null; bereit = false; $('modell').hidden = $('modell').disabled = false; modellInfo('Satzmodell: ' + m.text, true);
+        Object.keys(warten).forEach(function (n) { warten[n](null); }); warten = {};
+      }
+    };
+    rechner.postMessage({ plan: S.satzModell });
+  }
+  /** Ähnlichkeiten zum Satz: aus dem Modell, bei den Beispielen der Karte auch vorgerechnet. */
+  function vergleiche() {
+    var e = W.lauf(satz.value, { seite: $('seite').checked, wecken: $('wecken').checked, eng: asr ? worte(asr.narrow) : eng, bef: asr ? worte(asr.cmd) : '' });
+    if (!W.satz(e).gefragt) return Promise.resolve(null);
+    var t = window.SeppSatz.putze(e.text);
+    if (window.SATZ_TREFFER[t]) return Promise.resolve(window.SATZ_TREFFER[t]);
+    if (!bereit) return Promise.resolve(null);
+    return new Promise(function (ok) { warten[++nr] = ok; rechner.postMessage({ nr: nr, satz: t }); });
+  }
+  if (S.satzModell) {
+    $('modell').hidden = false; $('modell').textContent = 'Satzmodell laden (' + Math.round(S.satzModell.dateien.reduce(function (n, d) { return n + d.bytes; }, 0) / 1e6) + ' MB)';
+    $('modell').addEventListener('click', ladeModell);
+    // Schon einmal geladen: von selbst starten, alte Fassungen wegräumen
+    if (window.caches) caches.keys().then(function (l) {
+      l.forEach(function (n) { if (/^sepp-satz-/.test(n) && n !== S.satzModell.lager) caches.delete(n); });
+      if (l.indexOf(S.satzModell.lager) >= 0) return caches.open(S.satzModell.lager).then(function (c) { return c.keys(); }).then(function (k) { if (k.length === S.satzModell.dateien.length) ladeModell(); });
+    }).catch(function () {});
+  }
+
+  function los() { var l = ++lauf; halt(); vergleiche().then(function (w) { if (l === lauf) { werte = w; starte(); } }); }
+  function starte() { schritte = plane(); pos = -1; if (calm.matches) { zeige(schritte.length - 1); return; } zeige(-1); spiele(); }
 
   // ---------- Ausschnitt: ziehen, zoomen, mitlaufen ----------
   var cam = { x: 0, y: 0, s: 1 }, eigen = false, gezogen = false, finger = {};
@@ -192,11 +268,11 @@
   function folge(s) {
     if (eigen) return;
     // Am Ende immer die ganze Karte zeigen, wenn sie noch erkennbar ist
-    if (passt() >= .5 || s.haupt === 'ende' && passt() >= .33) { ganz(true); return; }
+    if (passt() >= .6 || s.haupt === 'ende' && passt() >= .33) { ganz(true); return; }
     // Kleine Fläche: der Ausschnitt läuft mit dem Schritt mit
     var k = K[s.haupt], z = Math.min(1, Math.max(.72, feld.clientWidth / 620)), mitte = s.sieger ? 'tun-' + s.sieger : '';
     var x = k.x + k.w / 2, w = KLASSEN.some(function (c) { return c[0] === s.haupt; }) ? 420 : 0;
-    if (w && feld.clientWidth / z > 640) x += w / 2; else if (mitte) x += 170;
+    if (w && feld.clientWidth / z > 640) x += w / 2; else if (mitte) x += 170; else if (s.haupt === 'verstehen' && feld.clientWidth / z > 640) x += 170;
     cam = { s: z, x: feld.clientWidth / 2 - x * z, y: feld.clientHeight / 2 - k.y * z }; setze(true);
   }
   function zoom(f, px, py) { var s = Math.max(.2, Math.min(2.5, cam.s * f)); f = s / cam.s; cam.x = px - (px - cam.x) * f; cam.y = py - (py - cam.y) * f; cam.s = s; eigen = true; setze(); }
@@ -239,21 +315,20 @@
   }
 
   // ---------- Bedienung ----------
-  var BEISPIELE = [['wie wird das wetter am samstag in linz'], ['schneits heuer noch'], ['wie war das wetter gestern'], ['wie spät ist es'], ['welcher tag ist heute'], ['geh auf orf punkt at'], ['wer war bruno kreisky'], ['weiter', 1], ['spiel ma a runde karten'],
-    ['der kaffee ist kalt'], ['ich hätt gern einen schnaps'], ['zeig mir die fotos von der enkelin'], ['ruf die maria an'], ['gibt es morgen gewitzter', 0, 'gibt es morgen gewitter']];
+  var BEISPIELE = window.BEISPIELE;
   $('beispiel').innerHTML = '<option value="">Beispiele</option>' + BEISPIELE.map(function (b, i) { return '<option value="' + i + '">' + b[0] + (b[1] ? ' (Website offen)' : b[2] ? ' (Verhörer)' : '') + '</option>'; }).join('');
   $('beispiel').addEventListener('change', function () {
     var b = BEISPIELE[this.value]; this.value = ''; if (!b) return;
     window.seppMikrofon.stop(''); asr = null; satz.value = b[0]; $('seite').checked = !!b[1]; $('wecken').checked = false; eng = b[2] || ''; eigen = false; los();
   });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); window.seppMikrofon.stop(''); eigen = false; satz.blur(); los(); });
-  satz.addEventListener('input', function () { asr = null; eng = ''; halt(); schritte = []; zeige(-1); });
+  satz.addEventListener('input', function () { lauf++; asr = null; eng = ''; halt(); schritte = []; zeige(-1); });
   ['seite', 'wecken'].forEach(function (i) { $(i).addEventListener('change', function () { if (!window.seppMikrofon.an()) los(); }); });
   $('weiter').addEventListener('click', function () { halt(); eigen = false; zeige(pos + 1); });
   $('zurueck').addEventListener('click', function () { halt(); eigen = false; zeige(pos - 1); });
-  $('spielen').addEventListener('click', function () { if (uhr) halt(); else { eigen = false; if (!schritte.length) schritte = plane(); spiele(); } });
+  $('spielen').addEventListener('click', function () { if (uhr) halt(); else { eigen = false; if (schritte.length) spiele(); else los(); } });
   $('ganz').addEventListener('click', function () { eigen = true; ganz(true); });
-  window.seppMikrofon.beginn = function () { halt(); asr = null; eng = ''; schritte = []; zeige(-1); $('text').innerHTML = 'Sprich jetzt. Danach läuft der Satz durch die Karte.'; };
+  window.seppMikrofon.beginn = function () { lauf++; halt(); asr = null; eng = ''; schritte = []; zeige(-1); $('text').innerHTML = 'Sprich jetzt. Danach läuft der Satz durch die Karte.'; };
   window.seppMikrofon.fertig = function (h) { asr = h; eng = ''; eigen = false; los(); };
   new ResizeObserver(function () { flaeche(); if (!eigen) { if (schritte[pos]) folge(schritte[pos]); else ganz(); } }).observe(feld);
 

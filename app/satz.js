@@ -1,0 +1,50 @@
+/**
+ * Entscheidet, wann das Satzmodell gefragt wird und ob sein Treffer zählt.
+ * Das Modell liefert nur die Nummer des ähnlichsten Beispielsatzes aus themen.js und einen Wert bis 1.
+ */
+(function (global) {
+  'use strict';
+
+  var GRENZE = 0.88;          // darunter ist kein Beispiel ähnlich genug
+  var GRENZE_ZWEI = 0.92;     // zwei Wörter: wenig Inhalt, da ähnelt schnell alles allem
+  var GRENZE_EINS = 0.95;     // ein Wort: nur "Hallo", "Danke", "Hilfe" und Ähnliches
+  var GRENZE_BEFEHL = 0.965;  // Wetter und Suche behalten Vorrang, außer der Satz steht fast wörtlich in der Liste
+
+  // Beispielsatz-Nummer -> Thema, in derselben Reihenfolge wie beispiele.bin
+  var ZU = [];
+  global.THEMEN.forEach(function (t) { t.saetze.forEach(function () { ZU.push(t); }); });
+  var NOTFALL = global.THEMEN.filter(function (t) { return t.name === 'Notfall'; })[0];
+
+  /** Klein und ohne Satzzeichen, so wurden auch die Beispielsätze gerechnet. */
+  function putze(text) {
+    return String(text).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(sepp|bitte) (?=\S)/, '').replace(/(\S) (sepp|bitte)$/, '$1');
+  }
+
+  /** Befehle, die nichts mit Alltagssätzen zu tun haben, gehen nie ans Modell. */
+  function fragen(r, text) {
+    var t = putze(text);
+    if (!t || /^(sepp\w*|sep|seb|sap|selb|sept|app)$/.test(t)) return false;
+    if (r.kind === 'weather' || r.kind === 'past' || r.kind === 'web') return !r.url;
+    if (r.kind !== 'unknown' && r.kind !== 'none') return false;
+    return !blaettern(t);
+  }
+
+  /** "weiter" oder "fertig" ohne offene Website ist ein Befehl ohne Ziel, keine Müdigkeit. */
+  function blaettern(t) {
+    return /^(weiter|zurück|runter|rauf|hinauf|hinunter|oben|unten|nach (oben|unten)|schließen|fertig|nächste (seite|treffer)|vorige seite)$/.test(t);
+  }
+
+  /** treffer = {satz, wert} oder null. Ergebnis: Thema mit Antwort oder null, dann gilt die alte Antwort. */
+  function waehle(r, text, treffer) {
+    if (!treffer) return null;
+    var t = ZU[treffer.satz];
+    if (!t || !t.antwort) return null;
+    var n = putze(text).split(' ').length;
+    var grenze = n === 1 ? GRENZE_EINS : n === 2 ? GRENZE_ZWEI : GRENZE;
+    if (r.kind !== 'unknown' && r.kind !== 'none') grenze = Math.max(grenze, GRENZE_BEFEHL);
+    return treffer.wert >= grenze ? t : null;
+  }
+
+  global.SeppSatz = { putze: putze, fragen: fragen, waehle: waehle, NOTFALL: NOTFALL, ANZAHL: ZU.length };
+})(window);

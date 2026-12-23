@@ -90,6 +90,9 @@
     if (!w && o.wecken) { out.r = { kind: 'still' }; return out; }
     var text = out.text = w ? w.rest : heard;
     if (!text) { out.r = { kind: 'warten' }; return out; }
+    // command() in app.js fragt zuerst nach einem Notfall
+    out.notfall = window.notfall(text);
+    if (out.notfall) { out.r = { kind: 'notfall' }; return out; }
     var eng = out.eng = hear(o.eng || ''), bef = out.bef = hear(o.bef || ''), now = new Date();
     Intent.setBrowsing(!!o.seite);
     var root = window.seppSpur(function () { return Intent.interpretBoth(text, eng, now, bef); });
@@ -139,6 +142,23 @@
     return out;
   }
 
+  // ---------- Satzmodell ----------
+  var ZU = []; window.THEMEN.forEach(function (t, i) { t.saetze.forEach(function (s) { ZU.push({ thema: i, satz: s }); }); });
+  /** werte: Ähnlichkeit zu jedem Beispielsatz oder null. Ob gefragt wird und was zählt, entscheidet satz.js. */
+  function satz(e, werte) {
+    var o = { r: e.r }, S2 = window.SeppSatz;
+    if (e.text === undefined || !e.text || e.notfall) return o;
+    o.gefragt = S2.fragen(e.r, e.text);
+    if (!o.gefragt || !werte) return o;
+    var nr = werte.indexOf(Math.max.apply(null, werte));
+    o.wert = werte[nr]; o.satz = ZU[nr].satz; o.thema = ZU[nr].thema;
+    o.themen = window.THEMEN.map(function (t, i) { return Math.max.apply(null, werte.filter(function (w, k) { return ZU[k].thema === i; })); });
+    o.grenze = S.grenzen.filter(function (g) { return S2.waehle(e.r, e.text, { satz: 0, wert: g }); })[0];
+    var a = S2.waehle(e.r, e.text, { satz: nr, wert: o.wert });
+    if (a) o.r = { kind: a.frage ? 'frage' : 'satz', thema: a.name, answer: a.antwort, frage: a.frage };
+    return o;
+  }
+
   /** Was am Ende aufgerufen wird. Entspricht command() in app.js. */
   function ende(r, o) {
     var back = o.seite ? 'toBrowser()' : 'toIdle()', sec = function (n) { return String(n).replace('.', ',') + ' s'; };
@@ -148,6 +168,10 @@
       case 'still': return { cls: 'NO_WAKE', was: 'Sepp bleibt still', call: '', then: 'mode = IDLE. Ohne Weckwort in den ersten drei Tokens wird der Satz verworfen.' };
       case 'warten': return { cls: 'LISTENING', was: 'Sepp hört auf den Wunsch', call: 'enterCommand()', then: 'Nach ' + S.warten + ' s Stille kommt „Ich habe nichts verstanden.“' };
       case 'none': return { cls: 'EMPTY', was: 'Sepp hat nichts verstanden', call: 'nothing()', then: 'Text steht ' + sec(S.nichts) + ', dann ' + back + '.' };
+      case 'notfall': return { cls: 'EMERGENCY', was: 'Sepp sagt: ' + window.SeppSatz.NOTFALL.antwort, call: 'showResult("' + window.SeppSatz.NOTFALL.antwort + '")', then: 'Text steht ' + sec(S.notfall) + ', dann ' + back + '.' };
+      case 'satz': var ms = r.thema === window.SeppSatz.NOTFALL.name ? S.notfall : Math.max(S.antwort, (S.lesen[0] + r.answer.length * S.lesen[1]) / 1000);
+        return { cls: 'SENTENCE', was: 'Sepp sagt: ' + r.answer, call: show, then: 'Text steht ' + sec(Math.round(ms * 10) / 10) + ', dann ' + back + '.' };
+      case 'frage': return { cls: 'QUESTION', was: 'Sepp fragt: ' + r.answer, call: 'ask(…)', then: 'Sepp zeigt Ja und Nein und hört ' + sec(S.frage) + ' auf die Antwort, auch ohne „Sepp“.' };
       case 'weather': var q = window.ortsAnfrage(r).query;
         return { cls: 'WEATHER', was: 'Sepp zeigt das Wetter für ' + day(r.day) + (r.place ? ' in ' + cap(q.split('\u0001')[0]) : ''), call: 'AndroidBridge.weather(id, "' + q.replace('\u0001', '\\u0001') + '")',
           then: 'Geocoder, MET Locationforecast 2.0, SeppWeather.build(). Anzeige ' + sec(S.wetter) + ', dann ' + back + '.' };
@@ -183,5 +207,5 @@
     }) };
   }
 
-  window.seppWeg = { lauf: lauf, ende: ende, matrix: matrix, hear: hear, rule: rule, fnLine: fnLine, setCode: function (t) { code = t; places = {}; } };
+  window.seppWeg = { lauf: lauf, satz: satz, ende: ende, matrix: matrix, hear: hear, rule: rule, fnLine: fnLine, setCode: function (t) { code = t; places = {}; } };
 })();
