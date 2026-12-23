@@ -3,10 +3,15 @@
   'use strict';
   var S = window.SEPP, I = window.SeppInnen, Intent = window.SeppIntent, P = window.SeppPlaces;
   var code = '', places = {}, frame = I.rx('§').source.split('§');
+  // Muster für Kontakte, je Gruppe eines oder mehrere
+  var GRUPPEN = { P_LIST: ['P_LIST'], P_NEW: ['P_NEW'], P_CALL: ['P_CALL', 'P_CALL_KNOWN'], P_MSG: ['P_MSG', 'P_MSG_KNOWN'], P_READ: ['P_READ'], P_NOT: ['P_NOT'] }, GRUPPE = {};
+  Object.keys(GRUPPEN).forEach(function (g) { GRUPPEN[g].forEach(function (n) { [].concat(I[n]).forEach(function (r) { GRUPPE[r.source] = { gruppe: g, name: n }; }); }); });
+  Intent.setKontakte(window.KONTAKTE);
 
   /** Name und Zeile einer Regel im Quelltext von intent.js. */
   function rule(src) {
     if (places[src]) return places[src];
+    if (GRUPPE[src]) return { name: GRUPPE[src].name, line: code.slice(0, code.indexOf('  var ' + GRUPPE[src].name + ' =')).split('\n').length };
     var words = src.indexOf(frame[0]) === 0 && src.slice(-frame[1].length) === frame[1] ? src.slice(frame[0].length, -frame[1].length) : null, name = '', pos = -1;
     if (words !== null) {
       ['CORE', 'STRONG', 'WEAK', 'CONTEXT'].forEach(function (n) { if (I[n] === words) name = n; });
@@ -82,6 +87,21 @@
     return { ev: [ev(v)], veto: true, note: { HOUSE: 'Veto: Ding im Haus.', SMALLTALK: 'Veto: Plaudern.', TALK_START: 'Veto: Plaudern.' }[rule(v.re).name] || 'Veto: privater Inhalt, geht nicht ins Internet.' };
   }
 
+  var TUN = { anruf: 'Anruf', nachricht: 'Nachricht schreiben', lesen: 'Gespräch zeigen', nachrichten: 'neue Nachricht zeigen', kontakte: 'Kontakte zeigen', notruf: 'Notrufnummer, dafür braucht es ein Telefon' };
+  /** bekannt: erster Durchgang, nur Namen aus den Kontakten. */
+  function person(f, bekannt) {
+    var log = flat(f), regeln = [], r = f.ret, zuletzt = null;
+    Object.keys(GRUPPEN).forEach(function (g) {
+      var l = log.filter(function (x) { return GRUPPE[x.re] && GRUPPE[x.re].gruppe === g; }), h = l.filter(function (x) { return x.hit; }).pop();
+      if (l.length) regeln.push({ name: g, hit: h ? h.hit : '', veto: g === 'P_NOT' });
+      if (h && g !== 'P_NOT') zuletzt = h;
+    });
+    var o = { ev: zuletzt ? [ev(zuletzt)] : [], regeln: regeln };
+    if (r) o.note = TUN[r.kind] + (r.name ? r.unsicher ? '. „' + r.gesagt + '“ klingt wie ' + r.name + ' aus den Kontakten.' : '. ' + r.name + ' steht in den Kontakten.' : r.gesagt ? '. „' + r.gesagt + '“ steht nicht in den Kontakten.' : '.');
+    else o.note = !zuletzt ? 'Kein Satzmuster für Anruf oder Nachricht.' : bekannt ? 'Das Muster passt, aber der Name steht nicht in den Kontakten. Zuerst sind Wetter, Uhrzeit und Datum dran.' : 'Das Muster passt, aber an der Stelle steht kein Name.';
+    return o;
+  }
+
   // ---------- Der Lauf ----------
   /** o: { seite, wecken, eng, bef } */
   function lauf(typed, o) {
@@ -102,24 +122,27 @@
 
     // Normalisierung
     var lead = main.kids.filter(function (k) { return k.re && rule(k.re).name === 'LEAD'; })[0], wf = frames(main, 'isWeather')[0];
-    out.norm = { raw: cl.ret, t: wf ? wf.args[0] : '', fixes: cl.kids.filter(function (k) { return k.re && k.hit && rule(k.re).name === 'FIX'; }).map(ev),
+    out.norm = { raw: cl.ret, t: wf ? wf.args[0] : a.kind === 'none' ? '' : cl.ret.replace(I.LEAD, '').replace(/(\s+(sepp|bitte|danke))+$/, ''), fixes: cl.kids.filter(function (k) { return k.re && k.hit && rule(k.re).name === 'FIX'; }).map(ev),
       swap: heard !== cl.ret, lead: lead && lead.hit };
 
     // Klassifikatoren in der Reihenfolge von interpret()
     var place = frames(main, 'findPlace')[0], dayF = frames(main, 'dayOf')[0], topic = frames(main, 'topicOf')[0];
-    function gate(id, cls, fn, f, ok, why) { out.gates.push({ id: id, cls: cls, fn: fn, line: f && f.re ? rule(f.re).line : fnLine(fn), state: !f ? 'skip' : ok ? 'match' : why.na ? 'na' : 'reject', ev: why.ev || [], note: f ? why.note : '', veto: why.veto }); }
+    function gate(id, cls, fn, f, ok, why) { out.gates.push({ id: id, cls: cls, fn: fn, line: f && f.re ? rule(f.re).line : fnLine(fn), state: !f ? 'skip' : ok ? 'match' : why.na ? 'na' : 'reject', ev: why.ev || [], note: f ? why.note : '', veto: why.veto, regeln: why.regeln }); }
     function inline(src) { return main.kids.filter(function (k) { return k.re === src; })[0]; }
     var tf = inline(S.zeit), df = inline(S.datum), bf = frames(main, 'browserAction')[0], gf = frames(main, 'isSchnapsen')[0], sf = frames(main, 'webRequest')[0];
+    var pf = frames(main, 'kontaktRequest');
+    gate('person', 'CONTACT', 'kontaktRequest', pf[0], pf[0] && pf[0].ret, pf[0] ? person(pf[0], true) : {});
     gate('weather', 'WEATHER', 'isWeather', wf, wf && wf.ret, wf ? weather(wf) : {});
     gate('time', 'TIME', 'interpret', tf, tf && tf.hit, tf ? { ev: tf.hit ? [ev(tf)] : [], note: tf.hit ? 'Direktes Muster.' : 'Muster passt nicht.' } : {});
     gate('date', 'DATE', 'interpret', df, df && df.hit, df ? { ev: df.hit ? [ev(df)] : [], note: df.hit ? 'Direktes Muster.' : 'Muster passt nicht.' } : {});
+    gate('fremd', 'CONTACT_NEW', 'kontaktRequest', pf[1], pf[1] && pf[1].ret, pf[1] ? person(pf[1], false) : {});
     var bl = bf && bf.ret && lastHit(flat(bf), ['NAV', 'NAV_ASR', 'NAV_KEY']);
     gate('browser', 'BROWSER_NAV', 'browserAction', bf, bf && bf.ret, bf ? { na: !o.seite, ev: bl ? [ev(bl)] : [], note: !o.seite ? 'browsing = false, Klassifikator inaktiv.' : bf.ret ? 'action = ' + bf.ret : 'Kein Befehl für die offene Seite.' } : {});
     gate('schnapsen', 'GAME', 'isSchnapsen', gf, gf && gf.ret, gf ? game(gf) : {});
     gate('web', 'WEB', 'webRequest', sf, sf && sf.ret, sf ? web(sf) : {});
     out.gates.push({ id: 'unknown', cls: 'FALLBACK', fn: 'interpret', line: 0, state: a.kind === 'unknown' ? 'match' : 'skip', ev: [], note: a.kind === 'unknown' ? 'Kein Klassifikator hat zugesagt.' : '' });
     var win = out.gates.filter(function (g) { return g.state === 'match'; })[0];
-    out.path = win ? { weather: a.kind === 'past' ? 'past' : 'weather' }[win.id] || win.id : 'none';
+    out.path = win ? /^(person|fremd)$/.test(win.id) ? a.kind : { weather: a.kind === 'past' ? 'past' : 'weather' }[win.id] || win.id : 'none';
 
     // Slots
     if (place && place.ret) {
@@ -129,6 +152,7 @@
     if (dayF) { var dl = lateHit(flat(dayF)); out.slots.push({ k: 'day', v: String(r.kind === 'weather' ? r.day : dayF.ret), ev: dl ? ev(dl) : null, note: day(r.kind === 'weather' ? r.day : dayF.ret) + (dl ? '' : /(^| )(heute|jetzt|gerade|momentan)( |$)/.test(dayF.args[0]) ? '' : ', Standardwert') }); }
     if (topic) { var tl = topic.ret === 'general' ? null : lastHit(flat(topic)); out.slots.push({ k: 'topic', v: topic.ret, ev: tl ? ev(tl) : null, note: tl ? 'Steuert den Hinweistext.' : 'Kein eigenes Thema.' }); }
     if (a.kind === 'past') out.slots.push({ k: 'past', v: 'true', note: 'Vergangenes Wetter, wird abgelehnt.' });
+    if (a.gesagt) out.slots.push({ k: 'contact', v: a.name || a.gesagt, note: !a.name ? 'Nicht in den Kontakten.' : a.unsicher ? 'Klingt nur ähnlich.' : '' });
     if (a.kind === 'browser') out.slots.push({ k: 'action', v: a.action });
     if (a.kind === 'web') { out.slots.push({ k: 'query', v: a.query }); out.slots.push({ k: 'url', v: a.url || 'null', note: a.url ? '' : 'Websuche nötig.' }); }
 
@@ -165,6 +189,7 @@
   function ende(r, o) {
     var back = o.seite ? 'toBrowser()' : 'toIdle()', sec = function (n) { return String(n).replace('.', ',') + ' s'; };
     var show = 'showResult("' + (r.answer || '') + '")', then = 'Text steht ' + sec(S.antwort) + ', dann ' + back + '.';
+    var kto = function (cls, was, dann) { return { cls: cls, was: was, call: 'SeppKonto.befehl(r)', then: 'toIdle(), dann öffnet konto.js den Schirm. ' + dann }; };
     switch (r.kind) {
       case 'leer': return { cls: 'NO_INPUT', was: 'Wartet auf eine Eingabe', call: '', then: '' };
       case 'still': return { cls: 'NO_WAKE', was: 'Sepp bleibt still', call: '', then: 'mode = IDLE. Ohne Weckwort in den ersten drei Tokens wird der Satz verworfen.' };
@@ -183,6 +208,15 @@
       case 'browser': return { cls: 'BROWSER_NAV', was: { next: 'Sepp zeigt den nächsten Treffer', prev: 'Sepp zeigt den vorigen Treffer', down: 'Sepp blättert nach unten', up: 'Sepp blättert nach oben', close: 'Sepp schließt die Website' }[r.action], call: 'AndroidBridge.browser("' + r.action + '")', then: r.action === 'close' ? 'Danach toIdle().' : 'Die Seite bleibt offen.' };
       case 'schnapsen': return { cls: 'GAME', was: 'Sepp startet Schnapsen', call: 'AndroidBridge.schnapsen()', then: 'Startet die SchnapsenActivity. Das Mikrofon wird in onPause() freigegeben.' };
       case 'web': return { cls: r.url ? 'WEB_OPEN' : 'WEB_SEARCH', was: r.url ? 'Sepp öffnet ' + host(r.url) : 'Sepp sucht nach „' + r.query + '“', call: 'AndroidBridge.browse("' + r.query + '", "' + (r.url || '') + '")', then: r.url ? 'Lädt die Adresse direkt, nur über https.' : 'DuckDuckGo HTML, Region AT, im unsichtbaren WebView. Treffer 1 wird geöffnet.' };
+      case 'anruf':
+        if (!r.name) return kto('CONTACT_NEW', 'Sepp sagt: ' + cap(r.gesagt) + ' ist nicht bei deinen Kontakten.', 'Von dort geht es zu den Kontakten.');
+        if (r.unsicher) return { cls: 'QUESTION', was: 'Sepp fragt: Soll ich ' + r.name + ' anrufen?', call: 'ask(…)', then: 'Sepp zeigt Ja und Nein und hört ' + sec(S.frage) + ' auf die Antwort, auch ohne „Sepp“.' };
+        return kto('CALL', 'Sepp ruft ' + r.name + ' an', 'Der Anruf geht verschlüsselt über das Internet zu Sepp Care am anderen Gerät.');
+      case 'nachricht': return r.name ? kto('MESSAGE', 'Sepp nimmt eine Nachricht an ' + r.name + ' auf', 'Abgeschickt wird erst mit dem Knopf Senden.') : kto('CONTACT_NEW', 'Sepp sagt: ' + cap(r.gesagt) + ' ist nicht bei deinen Kontakten.', 'Von dort geht es zu den Kontakten.');
+      case 'lesen': return kto('MESSAGE', 'Sepp zeigt das Gespräch mit ' + r.name, 'Gesprochene Nachrichten lassen sich dort anhören.');
+      case 'nachrichten': return kto('MESSAGE', 'Sepp zeigt die neueste ungelesene Nachricht', 'Ist nichts ungelesen, sagt Sepp: Du hast nichts Neues.');
+      case 'kontakte': return kto('CONTACT', 'Sepp zeigt die Kontakte', '');
+      case 'notruf': return { cls: 'EMERGENCY', was: 'Sepp sagt: ' + r.answer, call: show, then: then };
       default: return { cls: 'FALLBACK', was: 'Sepp kann das noch nicht', call: show, then: then };
     }
   }

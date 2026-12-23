@@ -42,7 +42,7 @@
     if (!treffer) return null;
     var t = ZU[treffer.satz];
     if (!t || !t.antwort) return null;
-    // Anrufen kann Sepp nicht. Fürs Modell klingt "Ruf die Maria an" aber wie "Ruf die Rettung".
+    // Anrufe erkennt intent.js. Was dort niemandem galt, bleibt unbeantwortet. Fürs Modell klingt "Ruf die Maria an" aber wie "Ruf die Rettung".
     // Echte Notrufe hat notfall() schon vorher erkannt.
     if (ANRUF.test(putze(text))) return null;
     var n = putze(text).split(' ').length;
