@@ -154,6 +154,8 @@
     o.wert = werte[nr]; o.satz = ZU[nr].satz; o.thema = ZU[nr].thema;
     o.themen = window.THEMEN.map(function (t, i) { return Math.max.apply(null, werte.filter(function (w, k) { return ZU[k].thema === i; })); });
     o.grenze = S.grenzen.filter(function (g) { return S2.waehle(e.r, e.text, { satz: 0, wert: g }); })[0];
+    // Reicht kein Wert, greift die Anruf-Regel in waehle()
+    o.anruf = o.grenze === undefined;
     var a = S2.waehle(e.r, e.text, { satz: nr, wert: o.wert });
     if (a) o.r = { kind: a.frage ? 'frage' : 'satz', thema: a.name, answer: a.antwort, frage: a.frage };
     return o;

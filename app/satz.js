@@ -10,6 +10,8 @@
   var GRENZE_EINS = 0.95;     // ein Wort: nur "Hallo", "Danke", "Hilfe" und Ähnliches
   var GRENZE_BEFEHL = 0.965;  // Wetter und Suche behalten Vorrang, außer der Satz steht fast wörtlich in der Liste
 
+  var ANRUF = /^((kannst|könntest) du |tu )?(ruf|rufe|ruaf) .*\ban$|\b(anrufen|telefonieren|telefonier)\b/;
+
   // Beispielsatz-Nummer -> Thema, in derselben Reihenfolge wie beispiele.bin
   var ZU = [];
   global.THEMEN.forEach(function (t) { t.saetze.forEach(function () { ZU.push(t); }); });
@@ -40,6 +42,9 @@
     if (!treffer) return null;
     var t = ZU[treffer.satz];
     if (!t || !t.antwort) return null;
+    // Anrufen kann Sepp nicht. Fürs Modell klingt "Ruf die Maria an" aber wie "Ruf die Rettung".
+    // Echte Notrufe hat notfall() schon vorher erkannt.
+    if (ANRUF.test(putze(text))) return null;
     var n = putze(text).split(' ').length;
     var grenze = n === 1 ? GRENZE_EINS : n === 2 ? GRENZE_ZWEI : GRENZE;
     if (r.kind !== 'unknown' && r.kind !== 'none') grenze = Math.max(grenze, GRENZE_BEFEHL);

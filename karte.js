@@ -179,10 +179,10 @@
     var da = sm.wert !== undefined, zahl = function (w) { return w.toFixed(3).replace('.', ','); }, gilt = sm.r !== e.r;
     s = schritt('<b>Schritt 8, Verstehen.</b> ' + (!sm.gefragt ? 'Der Befehl ist klar, das Satzmodell wird nicht gefragt.'
       : !da ? 'Hier fragt Sepp in der App das Satzmodell nach dem ähnlichsten Beispielsatz. ' + (S.satzModell ? 'Drück auf <b>Satzmodell laden</b>, dann rechnet die Karte mit. Bis dahin kann das Ergebnis anders sein als in der App.' : 'In dieser Fassung fehlt es, auf der <a href="https://techgaisi-lab.github.io/sepp-denkweg/" target="_blank" rel="noopener">Website</a> rechnet es mit.')
-      : 'EmbeddingGemma 2 vergleicht mit ' + window.SeppSatz.ANZAHL + ' Beispielsätzen. Am ähnlichsten: <b>„' + esc(sm.satz) + '“</b> (' + esc(window.THEMEN[sm.thema].name) + ') mit <b>' + zahl(sm.wert) + '</b>. Nötig sind ' + zahl(sm.grenze) + '. ' +
-        (gilt ? 'Das reicht, die Antwort kommt vom Satzmodell.' : sm.wert >= sm.grenze ? 'Dieses Thema hat keine Antwort, es bleibt beim Ergebnis der Regeln.' : 'Das reicht nicht, es bleibt beim Ergebnis der Regeln.')), 'verstehen');
+      : 'EmbeddingGemma 2 vergleicht mit ' + window.SeppSatz.ANZAHL + ' Beispielsätzen. Am ähnlichsten: <b>„' + esc(sm.satz) + '“</b> (' + esc(window.THEMEN[sm.thema].name) + ') mit <b>' + zahl(sm.wert) + '</b>. ' + (sm.anruf ? 'Der Satz bittet um einen Anruf, das kann Sepp nicht. Darum zählt der Treffer nicht.' : 'Nötig sind ' + zahl(sm.grenze) + '. ' +
+        (gilt ? 'Das reicht, die Antwort kommt vom Satzmodell.' : sm.wert >= sm.grenze ? 'Dieses Thema hat keine Antwort, es bleibt beim Ergebnis der Regeln.' : 'Das reicht nicht, es bleibt beim Ergebnis der Regeln.'))), 'verstehen');
     s.l.push([sieger ? 'abgleich>verstehen' : 'rein>verstehen', 'an']);
-    k(s, 'verstehen', sm.gefragt && da ? 'an' : 'matt', '', !sm.gefragt ? 'nicht gefragt' : !da ? 'Modell nicht geladen' : zahl(sm.wert) + (gilt ? ' reicht, nötig ' : ', nötig ') + zahl(sm.grenze) + '<br>„' + esc(kurz(sm.satz, 30)) + '“');
+    k(s, 'verstehen', sm.gefragt && da ? 'an' : 'matt', '', !sm.gefragt ? 'nicht gefragt' : !da ? 'Modell nicht geladen' : zahl(sm.wert) + (sm.anruf ? ', zählt nicht: Anruf' : (gilt ? ' reicht, nötig ' : ', nötig ') + zahl(sm.grenze)) + '<br>„' + esc(kurz(sm.satz, 30)) + '“');
     if (da) sm.themen.forEach(function (w, i) {
       var id = 'thema-' + i, art = i !== sm.thema ? 'matt' : gilt ? 'an' : 'nein';
       s.l.push(['verstehen>' + id, art]); k(s, id, art, window.THEMEN[i].name + ' ' + w.toFixed(2).replace('.', ','), '', '<b>Ähnlichkeit ' + zahl(w) + '.</b> ' + allgemein(K[id]));
