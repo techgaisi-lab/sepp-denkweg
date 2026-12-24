@@ -61,7 +61,8 @@ function partial(p) {
 // MainActivity.onResult
 function result(free, nt, ct) {
   var p = text(free), w = seppWecken(p);
-  if (mode === 'IDLE' && !w) { say({ typ: 'verworfen', text: p }); return; }
+  // Undeutliches "Sepp": Die Karte prüft den Satz und beendet das Zuhören, wenn er zählt
+  if (mode === 'IDLE' && !w) { say({ typ: seppLeise(p) ? 'leise' : 'verworfen', text: p, free: free }); return; }
   if (mode === 'IDLE') enter();
   if (w && !w.rest) { t0 = samples; say({ typ: 'nurSepp', wort: w.word }); return; }
   mode = 'STOP'; commandMode = false;

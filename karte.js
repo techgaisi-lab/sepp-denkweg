@@ -3,7 +3,7 @@
   var S = window.SEPP, W = window.seppWeg, $ = function (id) { return document.getElementById(id); };
   var satz = $('satz'), feld = $('karte'), welt = $('welt'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function evid(e) { return '<b>„' + esc(e.hit) + '“</b> in ' + esc(e.rule) + (e.line ? ' (intent.js, Zeile ' + e.line + ')' : ''); }
+  function evid(e) { return '<b>„' + esc(e.hit) + '“</b> in ' + esc(e.rule) + (e.line ? ' (' + (e.file || 'intent.js') + ', Zeile ' + e.line + ')' : ''); }
 
   // ---------- Bauplan: jeder Knoten mit Platz, jede Verbindung ----------
   var K = {}, L = {}, BREIT = 2080, HOCH = 1200;
@@ -22,7 +22,7 @@
   knoten('leer', 0, 770, 180, 'nichts übrig', '', 'klein'); linie('rein', 'leer', 'links');
   // Mitte: Entscheidung mit allen Abzweigungen
   knoten('wahl', 540, 470, 170, '5 Entscheiden', 'Intent Classifier'); linie('rein', 'wahl');
-  var NAMEN = [['P_LIST', 'Kontakte'], ['P_NEW', 'neue Nachricht'], ['P_CALL', 'anrufen'], ['P_MSG', 'schreiben'], ['P_READ', 'lesen'], ['P_NOT', 'kein Name']];
+  var NAMEN = [['KONTAKTE', 'Liste'], ['NEUE', 'neue Post'], ['LESEN', 'lesen'], ['SCHREIB', 'schreiben'], ['ANRUF', 'anrufen'], ['NAME', 'Person'], ['VETO', 'kein Auftrag']];
   var KLASSEN = [
     ['person', 'Kontakt?', 'CONTACT', 'Anruf, Nachricht', NAMEN],
     ['weather', 'Wetter?', 'WEATHER', 'Wetter zeigen', [['CORE', 'klares Wort'], ['STRONG', 'starkes Wort'], ['WEAK', 'schwaches Wort'], ['CONTEXT', 'Zeit, Frage'], ['IDIOM', 'Redewendung'], ['MEDIA', 'Medien'], ['INDOOR', 'im Haus'], ['BODY', 'Befinden'], ['STATEMENT_START', 'Aussage'], ['MUSTER', 'Satzbau']]],
@@ -34,7 +34,7 @@
     ['web', 'Internet?', 'WEB', 'Website, Suche', [['OPEN', 'öffnen'], ['SEARCH', 'suchen'], ['QUESTION', 'Wissensfrage'], ['PERSONAL', 'Persönliches'], ['PRIVATE_Q', 'Privates'], ['HOUSE', 'im Haus'], ['MUSTER', 'Adresse']]],
     ['unknown', 'Sonst', 'FALLBACK', 'Kein Befehl', []]
   ];
-  var BEDEUTET = { P_LIST: 'Satzmuster, um die Kontakte zu öffnen.', P_NEW: 'Satzmuster für die Frage nach neuen Nachrichten.', P_CALL: 'Satzmuster für einen Anruf. Der Name muss in den Kontakten stehen oder so klingen.', P_MSG: 'Satzmuster für eine Nachricht. Der Name muss in den Kontakten stehen oder so klingen.', P_READ: 'Satzmuster, um eine Nachricht von jemandem zu lesen.', P_NOT: 'Veto: Das Wort an der Stelle des Namens ist keiner.', CORE: 'Eindeutige Wetterwörter. Eines genügt.', STRONG: 'Starke Wetterwörter. Eines genügt, wenn kein Veto greift.', WEAK: 'Schwache Wetterwörter. Sie zählen nur zusammen mit CONTEXT.', CONTEXT: 'Zeitangabe oder Frageform.', IDIOM: 'Veto: Redewendungen, die nur nach Wetter klingen.', MEDIA: 'Veto: Filme, Lieder und andere Medien.', INDOOR: 'Veto: Dinge im Haus oder am Körper.', BODY: 'Veto: eigenes Befinden.', STATEMENT_START: 'Veto: Der Satz beginnt wie eine Aussage, nicht wie eine Frage.',
+  var BEDEUTET = { KONTAKTE: 'Wörter und Satzmuster, um die Kontakte zu öffnen.', NEUE: 'Fragen nach neuen Nachrichten.', LESEN: 'Wunsch, eine Nachricht von jemandem zu sehen.', SCHREIB: 'Zeitwörter für eine Nachricht: schreib, schick, richte aus, gib Bescheid.', ANRUF: 'Zeitwörter für einen Anruf: ruf an, läute, verbinde, hol ans Telefon, telefonieren, reden.', NAME: 'Sucht im ganzen Satz nach einem Kontakt. Es zählen auch Kosenamen (Mitzi für Maria) und ähnlicher Klang.', VETO: 'Verneint, erzählt oder für später, dann ist es kein Auftrag.', CORE: 'Eindeutige Wetterwörter. Eines genügt.', STRONG: 'Starke Wetterwörter. Eines genügt, wenn kein Veto greift.', WEAK: 'Schwache Wetterwörter. Sie zählen nur zusammen mit CONTEXT.', CONTEXT: 'Zeitangabe oder Frageform.', IDIOM: 'Veto: Redewendungen, die nur nach Wetter klingen.', MEDIA: 'Veto: Filme, Lieder und andere Medien.', INDOOR: 'Veto: Dinge im Haus oder am Körper.', BODY: 'Veto: eigenes Befinden.', STATEMENT_START: 'Veto: Der Satz beginnt wie eine Aussage, nicht wie eine Frage.',
     MUSTER: 'Weitere Satzmuster ohne eigene Wortliste.', TIME: 'Muster für die Frage nach der Uhrzeit.', DATE: 'Muster für die Frage nach Tag oder Datum.', NAV: 'Befehle für die offene Website. Nur aktiv, wenn eine offen ist.', GAME: 'Wörter für das Kartenspiel.', GAME_ASR: 'Bekannte Verhörer für „schnapsen“.', GAME_VETO: 'Veto: Es geht nicht ums Kartenspiel.', OPEN: 'Wunsch, eine Seite zu öffnen.', SEARCH: 'Wunsch, etwas zu suchen.', QUESTION: 'Allgemeine Wissensfrage.', PERSONAL: 'Veto: persönliche Dinge gehen nicht ins Internet.', PRIVATE_Q: 'Veto: private Fragen gehen nicht ins Internet.', HOUSE: 'Veto: Dinge im Haus.' };
   var y = 34;
   KLASSEN.forEach(function (k) {
@@ -84,7 +84,7 @@
   }
   function allgemein(k) {
     var r = k.id.split('-');
-    if (r[0] === 'thema') { var t = window.THEMEN[r[1]]; return '<b>Thema ' + esc(t.name) + '.</b> ' + (t.antwort ? 'Sepp antwortet: „' + esc(t.antwort) + '“ ' : 'Gegenbeispiele ohne Antwort. ') + t.saetze.length + ' Beispielsätze, zum Beispiel ' + t.saetze.slice(0, 3).map(function (s) { return '„' + esc(s) + '“'; }).join(', ') + '.'; }
+    if (r[0] === 'thema') { var t = window.THEMEN[r[1]]; return '<b>Thema ' + esc(t.name) + '.</b> ' + (t.aktion ? 'Hier antwortet Sepp nicht, sondern öffnet die passende Seite. ' : t.antwort ? 'Sepp antwortet: „' + esc(t.antwort) + '“ ' : 'Gegenbeispiele ohne Antwort. ') + (t.saetze.length + (window.MEHR_SAETZE[t.name] || []).length) + ' Beispielsätze, zum Beispiel ' + t.saetze.slice(0, 3).map(function (s) { return '„' + esc(s) + '“'; }).join(', ') + '.'; }
     if (k.id === 'ja' || k.id === 'nein') return '<b>' + esc(k.titel) + '.</b> Diese Antworten zählen, wenn sie höchstens fünf Wörter haben: ' + esc(S[k.id].split('(')[1].replace(/^\?:/, '').split(')')[0].replace(/\|/g, ', ').replace(/aa\?/g, 'a, naa').replace(/e\?/g, 'e')) + '.';
     if (k.art === 'regel') return '<b>' + r[1] + '</b> ' + BEDEUTET[r[1]];
     return '<b>' + esc(k.titel) + '</b> ' + (k.fach ? k.fach + '. ' : '') + 'In diesem Lauf nicht erreicht.';
@@ -118,7 +118,7 @@
     });
 
     var kind = e.r.kind;
-    s = schritt('<b>Schritt 2, Weckwort.</b> ' + (e.wake ? 'Sepp erkennt <b>„' + esc(e.wake.word) + '“</b> und nimmt den Rest des Satzes.' : kind === 'still' ? 'In den ersten drei Wörtern kommt kein Weckwort vor. Der Satz wird verworfen.' : 'Kein Weckwort im Satz. Sepp hört hier schon zu, darum geht es weiter.'), 'wecken');
+    s = schritt('<b>Schritt 2, Weckwort.</b> ' + (e.wake && e.wake.leise ? 'Sepp hört <b>„' + esc(e.wake.word) + '“</b>. So schreibt die Erkennung „Sepp“ oft, wenn der Wunsch im selben Atemzug kommt. Das zählt nur, weil danach ein klarer Wunsch steht' + (e.r.kind === 'anruf' ? ', und vor dem Anruf fragt Sepp nach.' : '.') : e.wake ? 'Sepp erkennt <b>„' + esc(e.wake.word) + '“</b> und nimmt den Rest des Satzes.' : kind === 'still' ? 'In den ersten drei Wörtern kommt kein Weckwort vor. Der Satz wird verworfen.' : 'Kein Weckwort im Satz. Sepp hört hier schon zu, darum geht es weiter.'), 'wecken');
     s.l.push(['hoeren>wecken', 'an']); k(s, 'wecken', kind === 'still' ? 'nein' : 'an', '', e.wake ? '„' + esc(e.wake.word) + '“ gefunden' : 'keines gefunden');
     if (kind === 'still' || kind === 'warten') { s.l.push(['wecken>' + kind, kind === 'still' ? 'nein' : 'an']); k(s, kind, kind === 'still' ? 'nein' : 'an'); schluss(kind); return out; }
 
@@ -177,16 +177,20 @@
       s = schritt('<b>Schritt 7, Abgleich.</b> ' + (e.fusion ? esc(e.fusion.note) : 'Beim Tippen gibt es nur eine Hypothese. Nichts abzugleichen.'), 'abgleich');
       s.l.push(['angaben>abgleich', 'an']); k(s, 'abgleich', 'an', '', e.fusion ? e.fusion.who + ' zählt' : 'nur eine Hypothese');
     }
+    if (e.nachhoeren && dran.length) { // zweites Hören, gibt es nur am Tablet
+      s.text += ' <b>Der Name ist unklar.</b> Am Tablet hört Sepp den Satz jetzt ein zweites Mal und lässt dabei nur die Namen aus den Kontakten zu. Hier bleibt es beim ersten Ergebnis.';
+      if (sieger) { s.k[s.k.length - 1][3] += '<br>am Tablet: zweites Hören'; info.abgleich = s.text; }
+    }
     if (!sieger && !sm.gefragt) { schluss('leer'); return out; }
 
     // Satzmodell: gefragt wird nur, wenn kein klarer Befehl erkannt wurde
     var da = sm.wert !== undefined, zahl = function (w) { return w.toFixed(3).replace('.', ','); }, gilt = sm.r !== e.r;
     s = schritt('<b>Schritt 8, Verstehen.</b> ' + (!sm.gefragt ? 'Der Befehl ist klar, das Satzmodell wird nicht gefragt.'
       : !da ? 'Hier fragt Sepp in der App das Satzmodell nach dem ähnlichsten Beispielsatz. ' + (S.satzModell ? 'Drück auf <b>Satzmodell laden</b>, dann rechnet die Karte mit. Bis dahin kann das Ergebnis anders sein als in der App.' : 'In dieser Fassung fehlt es, auf der <a href="https://techgaisi-lab.github.io/sepp-denkweg/" target="_blank" rel="noopener">Website</a> rechnet es mit.')
-      : 'EmbeddingGemma 2 vergleicht mit ' + window.SeppSatz.ANZAHL + ' Beispielsätzen. Am ähnlichsten: <b>„' + esc(sm.satz) + '“</b> (' + esc(window.THEMEN[sm.thema].name) + ') mit <b>' + zahl(sm.wert) + '</b>. ' + (sm.anruf ? 'Der Satz klingt nach einem Anruf. Den darf nur eine feste Regel auslösen, darum zählt der Treffer nicht.' : 'Nötig sind ' + zahl(sm.grenze) + '. ' +
-        (gilt ? 'Das reicht, die Antwort kommt vom Satzmodell.' : sm.wert >= sm.grenze ? 'Dieses Thema hat keine Antwort, es bleibt beim Ergebnis der Regeln.' : 'Das reicht nicht, es bleibt beim Ergebnis der Regeln.'))), 'verstehen');
+      : (sm.frage !== e.text ? 'Namen kennt das Modell nicht, darum fragt Sepp mit Maria: „' + esc(sm.frage) + '“. ' : '') + 'EmbeddingGemma 2 vergleicht mit ' + window.SeppSatz.ANZAHL + ' Beispielsätzen. Am ähnlichsten: <b>„' + esc(sm.satz) + '“</b> (' + esc(window.THEMEN[sm.thema].name) + ') mit <b>' + zahl(sm.wert) + '</b>. ' + (sm.anruf && window.THEMEN[sm.thema].aktion ? 'Der Satz ist verneint, erzählt etwas oder ist für später gedacht. Darum zählt der Treffer nicht.' : sm.anruf ? 'Der Satz klingt nach einem Anruf. Den darf nur eine feste Regel auslösen, darum zählt der Treffer nicht.' : 'Nötig sind ' + zahl(sm.grenze) + '. ' +
+        (gilt ? 'Das reicht, die Antwort kommt vom Satzmodell.' : sm.wert >= sm.grenze ? 'Dieses Thema löst hier nichts aus, es bleibt beim Ergebnis der Regeln.' : 'Das reicht nicht, es bleibt beim Ergebnis der Regeln.'))), 'verstehen');
     s.l.push([sieger ? 'abgleich>verstehen' : 'rein>verstehen', 'an']);
-    k(s, 'verstehen', sm.gefragt && da ? 'an' : 'matt', '', !sm.gefragt ? 'nicht gefragt' : !da ? 'Modell nicht geladen' : zahl(sm.wert) + (sm.anruf ? ', zählt nicht: Anruf' : (gilt ? ' reicht, nötig ' : ', nötig ') + zahl(sm.grenze)) + '<br>„' + esc(kurz(sm.satz, 30)) + '“');
+    k(s, 'verstehen', sm.gefragt && da ? 'an' : 'matt', '', !sm.gefragt ? 'nicht gefragt' : !da ? 'Modell nicht geladen' : zahl(sm.wert) + (sm.anruf ? ', zählt nicht' : (gilt ? ' reicht, nötig ' : ', nötig ') + zahl(sm.grenze)) + '<br>„' + esc(kurz(sm.satz, 30)) + '“');
     if (da) sm.themen.forEach(function (w, i) {
       var id = 'thema-' + i, art = i !== sm.thema ? 'matt' : gilt ? 'an' : 'nein';
       s.l.push(['verstehen>' + id, art]); k(s, id, art, window.THEMEN[i].name + ' ' + w.toFixed(2).replace('.', ','), '', '<b>Ähnlichkeit ' + zahl(w) + '.</b> ' + allgemein(K[id]));
@@ -246,7 +250,7 @@
   function vergleiche() {
     var e = W.lauf(satz.value, { seite: $('seite').checked, wecken: $('wecken').checked, eng: asr ? worte(asr.narrow) : eng, bef: asr ? worte(asr.cmd) : '' });
     if (!W.satz(e).gefragt) return Promise.resolve(null);
-    var t = window.SeppSatz.putze(e.text);
+    var t = window.SeppSatz.fuersModell(e.text);
     if (window.SATZ_TREFFER[t]) return Promise.resolve(window.SATZ_TREFFER[t]);
     if (!bereit) return Promise.resolve(null);
     return new Promise(function (ok) { warten[++nr] = ok; rechner.postMessage({ nr: nr, satz: t }); });

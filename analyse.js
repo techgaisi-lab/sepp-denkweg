@@ -1,17 +1,18 @@
 // Liest aus der Mitschrift ab, welchen Weg der Originalcode genommen hat. Entscheidet selbst nichts.
 (function () {
   'use strict';
-  var S = window.SEPP, I = window.SeppInnen, Intent = window.SeppIntent, P = window.SeppPlaces;
+  var S = window.SEPP, I = window.SeppInnen, Intent = window.SeppIntent, P = window.SeppPlaces, PI = window.PersonenInnen;
   var code = '', places = {}, frame = I.rx('§').source.split('§');
   // Muster für Kontakte, je Gruppe eines oder mehrere
-  var GRUPPEN = { P_LIST: ['P_LIST'], P_NEW: ['P_NEW'], P_CALL: ['P_CALL', 'P_CALL_KNOWN'], P_MSG: ['P_MSG', 'P_MSG_KNOWN'], P_READ: ['P_READ'], P_NOT: ['P_NOT'] }, GRUPPE = {};
-  Object.keys(GRUPPEN).forEach(function (g) { GRUPPEN[g].forEach(function (n) { [].concat(I[n]).forEach(function (r) { GRUPPE[r.source] = { gruppe: g, name: n }; }); }); });
+  var GRUPPEN = { KONTAKTE: ['KONTAKTE'], NEUE: ['NEUE'], LESEN: ['LESEN', 'HAT'], SCHREIB: ['SCHREIB', 'AUSRICHTEN', 'AUSRICHTEN_ENDE', 'NACHRICHT_NEU'],
+    ANRUF: ['ANRUF', 'REDEN', 'LASS', 'ERREICHEN', 'STIMME', 'PROBIER', 'TELEFON_ALLEIN'], VETO: ['VERNEINT', 'ERZAEHLT', 'SPAETER', 'FRAGE', 'LISTE', 'DRITTE'] }, GRUPPE = {};
+  Object.keys(GRUPPEN).forEach(function (g) { GRUPPEN[g].forEach(function (n) { [].concat(PI[n]).forEach(function (r) { GRUPPE[r.source] = { gruppe: g, name: n }; }); }); });
   Intent.setKontakte(window.KONTAKTE);
 
   /** Name und Zeile einer Regel im Quelltext von intent.js. */
   function rule(src) {
     if (places[src]) return places[src];
-    if (GRUPPE[src]) return { name: GRUPPE[src].name, line: code.slice(0, code.indexOf('  var ' + GRUPPE[src].name + ' =')).split('\n').length };
+    if (GRUPPE[src]) return { name: GRUPPE[src].name, line: S.personenZeilen[GRUPPE[src].name], file: 'personen.js' };
     var words = src.indexOf(frame[0]) === 0 && src.slice(-frame[1].length) === frame[1] ? src.slice(frame[0].length, -frame[1].length) : null, name = '', pos = -1;
     if (words !== null) {
       ['CORE', 'STRONG', 'WEAK', 'CONTEXT'].forEach(function (n) { if (I[n] === words) name = n; });
@@ -36,7 +37,7 @@
   function frames(n, name) { return n.kids.filter(function (k) { return k.fn === name; }); }
   function count(n) { return n.kids.reduce(function (a, k) { return a + (k.re ? 0 : 1 + count(k)); }, 0); }
   function isPast(l) { return l.re.indexOf('vorgestern|gewesen') >= 0; }
-  function ev(l) { var r = rule(l.re); return { rule: r.name, line: r.line, hit: l.hit }; }
+  function ev(l) { var r = rule(l.re); return { rule: r.name, line: r.line, file: r.file, hit: l.hit }; }
   function lastHit(log, names) { return log.filter(function (l) { return l.hit !== null && (names ? names.indexOf(rule(l.re).name) >= 0 : rule(l.re).name !== 'LEAD'); }).pop() || null; }
   // Entscheidend ist ein Fund nur, wenn danach höchstens noch eine Gegenprobe kam
   function lateHit(log) { return log.slice(-2).filter(function (l) { return l.hit; }).pop() || null; }
@@ -87,19 +88,32 @@
     return { ev: [ev(v)], veto: true, note: { HOUSE: 'Veto: Ding im Haus.', SMALLTALK: 'Veto: Plaudern.', TALK_START: 'Veto: Plaudern.' }[rule(v.re).name] || 'Veto: privater Inhalt, geht nicht ins Internet.' };
   }
 
-  var TUN = { anruf: 'Anruf', nachricht: 'Nachricht schreiben', lesen: 'Gespräch zeigen', nachrichten: 'neue Nachricht zeigen', kontakte: 'Kontakte zeigen', notruf: 'Notrufnummer, dafür braucht es ein Telefon' };
+  var TUN = { anruf: 'Anruf', anrufwahl: 'Anruf, aber ohne klaren Namen: Sepp zeigt die Kontakte zum Antippen', nachrichtwahl: 'Nachricht, aber ohne klaren Namen: Sepp zeigt die Kontakte zum Antippen', nachricht: 'Nachricht schreiben', lesen: 'Gespräch zeigen', nachrichten: 'neue Nachricht zeigen', kontakte: 'Kontakte zeigen', notruf: 'Notrufnummer, dafür braucht es ein Telefon' };
+  function alleFunde(n) { return n.kids.reduce(function (a, k) { return k.re ? a : a.concat(k.fn === 'finde' ? [k] : alleFunde(k)); }, []); }
   /** bekannt: erster Durchgang, nur Namen aus den Kontakten. */
   function person(f, bekannt) {
     var log = flat(f), regeln = [], r = f.ret, zuletzt = null;
     Object.keys(GRUPPEN).forEach(function (g) {
       var l = log.filter(function (x) { return GRUPPE[x.re] && GRUPPE[x.re].gruppe === g; }), h = l.filter(function (x) { return x.hit; }).pop();
-      if (l.length) regeln.push({ name: g, hit: h ? h.hit : '', veto: g === 'P_NOT' });
-      if (h && g !== 'P_NOT') zuletzt = h;
+      if (l.length) regeln.push({ name: g, hit: h ? h.hit : '', veto: g === 'VETO' });
+      if (h && g !== 'VETO') zuletzt = h;
     });
+    var fund = alleFunde(f).pop();
+    if (fund) regeln.push({ name: 'NAME', hit: fund.ret ? fund.ret.gesagt : '' });
     var o = { ev: zuletzt ? [ev(zuletzt)] : [], regeln: regeln };
-    if (r) o.note = TUN[r.kind] + (r.name ? r.unsicher ? '. „' + r.gesagt + '“ klingt wie ' + r.name + ' aus den Kontakten.' : '. ' + r.name + ' steht in den Kontakten.' : r.gesagt ? '. „' + r.gesagt + '“ steht nicht in den Kontakten.' : '.');
-    else o.note = !zuletzt ? 'Kein Satzmuster für Anruf oder Nachricht.' : bekannt ? 'Das Muster passt, aber der Name steht nicht in den Kontakten. Zuerst sind Wetter, Uhrzeit und Datum dran.' : 'Das Muster passt, aber an der Stelle steht kein Name.';
+    if (r) o.note = TUN[r.kind] + (r.name ? r.unsicher ? '. „' + r.gesagt + '“ klingt wie ' + r.name + ' aus den Kontakten.' : '. ' + r.name + ' steht in den Kontakten.' : r.liste ? '. „' + r.gesagt + '“ passt zu mehreren Kontakten.' : r.gesagt ? '. „' + r.gesagt + '“ steht nicht in den Kontakten.' : '.');
+    else o.note = !zuletzt ? 'Kein Satzmuster für Anruf oder Nachricht.' : bekannt ? 'Das Muster passt, aber der Name steht nicht in den Kontakten. Zuerst sind Wetter, Uhrzeit und Datum dran.' : 'Das Muster passt, aber es ist kein Auftrag oder es fehlt eine Person.';
     return o;
+  }
+
+  /** __leise() in app.js: Ein undeutliches "Sepp" zählt nur mit klarem Wunsch. */
+  function leise(heard) {
+    var w = window.seppLeise(heard); if (!w) return null;
+    Intent.setBrowsing(false);
+    var r = Intent.interpret(w.rest);
+    if (w.fern) return r.kind === 'anruf' && r.name && !r.unsicher ? w : null;
+    if (!new RegExp(S.klar).test(w.rest) && !window.SeppPersonen.finde(w.rest.split(' '))) return null;
+    return new RegExp(S.klareArten).test(r.kind) ? w : null;
   }
 
   // ---------- Der Lauf ----------
@@ -107,7 +121,7 @@
   function lauf(typed, o) {
     var heard = hear(typed), w = window.seppWecken(heard), out = { heard: heard, wake: w, gates: [], slots: [], tree: null, r: null };
     if (!heard) { out.r = { kind: 'leer' }; return out; }
-    if (!w && o.wecken) { out.r = { kind: 'still' }; return out; }
+    if (!w && o.wecken) { w = leise(heard); if (!w) { out.r = { kind: 'still' }; return out; } out.wake = w; }
     var text = out.text = w ? w.rest : heard;
     if (!text) { out.r = { kind: 'warten' }; return out; }
     // command() in app.js fragt zuerst nach einem Notfall
@@ -117,6 +131,8 @@
     Intent.setBrowsing(!!o.seite);
     var root = window.seppSpur(function () { return Intent.interpretBoth(text, eng, now, bef); });
     var both = out.tree = root.kids[0], main = frames(both, 'interpret')[0], r = out.r = both.ret;
+    if (w && w.leise && r.kind === 'anruf') r.unsicher = true; // vorsichtig() in app.js
+    out.nachhoeren = window.SeppPersonen.unklar(both.ret, text);
     var a = out.free = main.ret, cl = frames(main, 'clean')[0], log = flat(root);
     out.stats = { tests: log.length, hits: log.filter(function (l) { return l.hit !== null; }).length, calls: count(root) };
 
@@ -167,21 +183,24 @@
   }
 
   // ---------- Satzmodell ----------
-  var ZU = []; window.THEMEN.forEach(function (t, i) { t.saetze.forEach(function (s) { ZU.push({ thema: i, satz: s }); }); });
+  var ZU = []; window.THEMEN.forEach(function (t, i) { t.saetze.concat(window.MEHR_SAETZE[t.name] || []).forEach(function (s) { ZU.push({ thema: i, satz: s }); }); });
   /** werte: Ähnlichkeit zu jedem Beispielsatz oder null. Ob gefragt wird und was zählt, entscheidet satz.js. */
   function satz(e, werte) {
     var o = { r: e.r }, S2 = window.SeppSatz;
     if (e.text === undefined || !e.text || e.notfall) return o;
     o.gefragt = S2.fragen(e.r, e.text);
+    o.frage = S2.fuersModell(e.text);
     if (!o.gefragt || !werte) return o;
     var nr = werte.indexOf(Math.max.apply(null, werte));
     o.wert = werte[nr]; o.satz = ZU[nr].satz; o.thema = ZU[nr].thema;
     o.themen = window.THEMEN.map(function (t, i) { return Math.max.apply(null, werte.filter(function (w, k) { return ZU[k].thema === i; })); });
-    o.grenze = S.grenzen.filter(function (g) { return S2.waehle(e.r, e.text, { satz: 0, wert: g }); })[0];
+    o.grenze = S.grenzen.filter(function (g) { return S2.waehle(e.r, e.text, { satz: window.THEMEN[o.thema].aktion ? nr : 0, wert: g }); })[0];
     // Reicht kein Wert, greift die Anruf-Regel in waehle()
     o.anruf = o.grenze === undefined;
     var a = S2.waehle(e.r, e.text, { satz: nr, wert: o.wert });
-    if (a) o.r = { kind: a.frage ? 'frage' : 'satz', thema: a.name, answer: a.antwort, frage: a.frage };
+    if (a && a.befehl) o.r = a.befehl;
+    else if (a && a.frage && a.frage.kind) o.r = a.frage;
+    else if (a) o.r = { kind: a.frage ? 'frage' : 'satz', thema: a.name, answer: a.antwort, frage: a.frage };
     return o;
   }
 
@@ -214,6 +233,8 @@
         return kto('CALL', 'Sepp ruft ' + r.name + ' an', 'Der Anruf geht verschlüsselt über das Internet zu Sepp Care am anderen Gerät.');
       case 'nachricht': return r.name ? kto('MESSAGE', 'Sepp nimmt eine Nachricht an ' + r.name + ' auf', 'Abgeschickt wird erst mit dem Knopf Senden.') : kto('CONTACT_NEW', 'Sepp sagt: ' + cap(r.gesagt) + ' ist nicht bei deinen Kontakten.', 'Von dort geht es zu den Kontakten.');
       case 'lesen': return kto('MESSAGE', 'Sepp zeigt das Gespräch mit ' + r.name, 'Gesprochene Nachrichten lassen sich dort anhören.');
+      case 'anrufwahl': return kto('CHOOSE', 'Sepp fragt: ' + (r.gesagt && (r.liste || window.SeppPersonen.istRolle(r.gesagt)) ? 'Wen meinst du mit „' + cap(r.gesagt) + '“?' : 'Wen möchtest du anrufen?'), 'Ein Tipp auf das Bild ruft sofort an. Den Namen kann man auch sagen.');
+      case 'nachrichtwahl': return kto('CHOOSE', 'Sepp fragt: ' + (r.gesagt && (r.liste || window.SeppPersonen.istRolle(r.gesagt)) ? 'Wen meinst du mit „' + cap(r.gesagt) + '“?' : 'Wem möchtest du schreiben?'), 'Ein Tipp auf das Bild startet die Aufnahme. Den Namen kann man auch sagen.');
       case 'nachrichten': return kto('MESSAGE', 'Sepp zeigt die neueste ungelesene Nachricht', 'Ist nichts ungelesen, sagt Sepp: Du hast nichts Neues.');
       case 'kontakte': return kto('CONTACT', 'Sepp zeigt die Kontakte', '');
       case 'notruf': return { cls: 'EMERGENCY', was: 'Sepp sagt: ' + r.answer, call: show, then: then };

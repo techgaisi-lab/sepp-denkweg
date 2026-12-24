@@ -39,6 +39,10 @@
     if (m.typ === 'command') status = 'Sepp hört zu';
     if (m.typ === 'nurSepp') log.push(at(m) + 'nur „' + m.wort + '“, wartet weiter');
     if (m.typ === 'verworfen') log.push(at(m) + 'ohne Weckwort verworfen: ' + m.text);
+    if (m.typ === 'leise') {
+      log.push(at(m) + 'undeutliches „Sepp“: ' + m.text);
+      if (window.seppWeg.lauf(m.text, { wecken: true }).r.kind !== 'still') { satz.value = m.text; stop(''); fertig({ free: m.free, narrow: [], cmd: [], log: log }); }
+    }
     if (m.typ === 'zeitAus') stop('Keine Sprache in ' + S.warten + ' s. Sepp zeigt „Ich habe nichts verstanden.“', true);
     if (m.typ === 'fertig') {
       satz.value = m.free.map(function (w) { return w.word; }).join(' ');

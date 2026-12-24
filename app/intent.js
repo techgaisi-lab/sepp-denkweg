@@ -3,6 +3,7 @@
 // Rückgabe:
 //   { kind: 'weather', day: 0..8 | 'overview', place: 'wien' | null, topic: 'rain'|'snow'|'temp'|'clothes'|'storm'|'general' }
 //   { kind: 'anruf' | 'nachricht' | 'lesen', name: 'Maria' | null, gesagt: 'maria', unsicher: true|false }
+//   { kind: 'anrufwahl' | 'nachrichtwahl', gesagt: 'enkel' | '', liste: ['Maria', …] | undefined }: Person noch aussuchen
 //   { kind: 'nachrichten' | 'kontakte' } und { kind: 'notruf', answer: '…' }
 //   { kind: 'time' | 'date' | 'past' | 'none' | 'unknown', answer: '…' }
 (function (global) {
@@ -354,77 +355,9 @@
   }
 
   // ---------- Kontakte: anrufen und schreiben ----------
-  var kontakte = [];   // Namen, so wie sie am Schirm stehen
-  var P_HEAD = /^(?:(?:sepp\w*|sep|seb|hallo|hey|servus|du|na|also|bitte|jetzt|so|und|geh|komm|ok|okay|gut) )+/;
-  var P_TAIL = /(?: (?:bitte|danke|jetzt|gleich|sepp\w*|einmal|amal|mal|schnell|heute|gell))+$/;
-  var P_WANT = '(?:(?:kannst|könntest) du |ich (?:möchte|möcht|will|würde|würd|mag|muss|hätte|hätt) |kann ich |darf ich |lass mich )?(?:gerne? |bitte |mal |jetzt |schnell )*';
-  var P_ART = '(?:(?:die|der|den|dem|meine|meinen|meiner|meinem|unsere|unseren|unserer|unserem|frau|herrn?|liebe|lieben) )*';
-  var P_NAME = P_ART + '(\\S+(?: \\S+)?)';
-  function px(s) { return new RegExp('^' + s + '$'); }
-  var P_CALL = [
-    px('(?:ruf|rufe|ruaf|rufst du) (?:mir |bitte |mal |schnell |jetzt )*' + P_NAME + ' an'),
-    px(P_WANT + P_NAME + ' anrufen'), px(P_WANT + 'mit ' + P_NAME + ' (?:telefonieren|sprechen|reden)'),
-    px('(?:telefonier|telefoniere|verbinde? mich) mit ' + P_NAME), px('anruf (?:bei |an )?' + P_NAME)
-  ];
-  // Ohne "an" kann auch eine Website gemeint sein: "Ruf den ORF auf"
-  var P_CALL_KNOWN = [px('(?:ruf|rufe|ruaf) ' + P_NAME)];
-  var P_MSG = [
-    px('(?:nachricht|sprachnachricht|eine nachricht|neue nachricht) (?:an|für) ' + P_NAME + '(?: (?:sprechen|schreiben|schicken|senden|aufnehmen))?'),
-    px('(?:schreib|schreibe|schick|schicke|send|sende|sprich) (?:eine |a )?(?:nachricht|sprachnachricht) (?:an|für) ' + P_NAME),
-    px('(?:schreib|schreibe|schick|schicke|send|sende) ' + P_ART + '(\\S+(?: \\S+)??) (?:eine |a )?(?:nachricht|sprachnachricht)'),
-    px(P_WANT + P_ART + '(\\S+(?: \\S+)??) (?:eine |a )?(?:nachricht|sprachnachricht) (?:schreiben|schicken|senden|sprechen)'),
-    px(P_WANT + '(?:eine |a )?(?:nachricht|sprachnachricht) (?:an|für) ' + P_NAME + ' (?:schreiben|schicken|senden|sprechen)')
-  ];
-  // Ohne das Wort "Nachricht" nur bei Leuten, die wirklich in den Kontakten stehen
-  var P_MSG_KNOWN = [
-    px('(?:schreib|schreibe|antworte|antwort) ' + P_NAME + '(?: (?:zurück|was|etwas))?'), px('(?:schreib|schreibe|sag|sage) ' + P_ART + '(\\S+(?: \\S+)??) (?:dass|das|ich|wir|ob) .+'),
-    px(P_WANT + P_ART + '(\\S+(?: \\S+)??) (?:was |etwas )?(?:schreiben|antworten)')
-  ];
-  var P_READ = [
-    px('(?:was )?hat ' + P_ART + '(\\S+(?: \\S+)??) (?:mir )?(?:was |etwas )?(?:geschrieben|geschickt)'),
-    px('(?:zeig|zeige|öffne|lies)(?: mir)? (?:die |meine )?nachrichten? (?:von|mit) ' + P_NAME + '(?: (?:vor|an))?')
-  ];
-  var P_NEW = /^(?:(?:zeig|zeige|lies|öffne)(?: mir)? )?(?:(?:meine|die) neuen? |meine |neue )nachrichten?(?: (?:vor|zeigen|lesen|anzeigen|öffnen))?$|^(?:habe?|hab) ich (?:eine |schon |was )?(?:neue[ns]? )?(?:nachrichten?|nachricht bekommen|nachrichten bekommen)$|^hat mir (?:wer|jemand|irgendwer) (?:was |etwas )?geschrieben$/;
-  var P_LIST = /^(?:(?:zeig|zeige|öffne|mach)(?: mir)? )?(?:die |meine )?(?:kontakte|kontaktliste)(?: (?:zeigen|öffnen|auf|her|an))?$|^(?:ich (?:möchte|möcht|will|würde|würd|mag) (?:gerne? )?)?(?:telefonieren|(?:jemanden|jemand|wen) anrufen)$|^wen kann ich (?:anrufen|erreichen)$/;
-  var P_NOT = /^(?:mich|dich|mir|dir|uns|euch|ihnen|ihm|ihr|ihn|sie|er|es|was|wen|wem|wer|jemand\w*|irgend\w*|etwas|alle|allen|ein|eine|einen|einem|einer|hilfe|zurück|an|noch|doch|nicht|nichts|ich|du|wir|das|auf|ab|nach|bei|gott|schnell|sofort)(?: |$)/;
-  var AMT = { polizei: '133', feuerwehr: '122' };
-
+  // Steht in personen.js. bekannt = nur, wenn der Satz sicher jemandem aus den Kontakten gilt.
   function kontaktRequest(text, bekannt) {
-    var t = String(text || '').toLowerCase().replace(/[^a-zäöüßà-ÿ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().replace(P_HEAD, '').replace(P_TAIL, '');
-    if (!t) return null;
-    if (P_LIST.test(t)) return { kind: 'kontakte' };
-    if (P_NEW.test(t)) return { kind: 'nachrichten' };
-    return kontaktMit('anruf', bekannt ? P_CALL.concat(P_CALL_KNOWN) : P_CALL, t, bekannt) || kontaktMit('nachricht', bekannt ? P_MSG.concat(P_MSG_KNOWN) : P_MSG, t, bekannt) || kontaktMit('lesen', P_READ, t, bekannt);
-  }
-  function kontaktMit(kind, muster, t, bekannt) {
-    for (var i = 0; i < muster.length; i++) {
-      var m = t.match(muster[i]);
-      if (!m || P_NOT.test(m[1])) continue;
-      if (kind === 'anruf' && AMT[m[1]]) return { kind: 'notruf', answer: 'Das kann ich nicht. Ruf bitte mit dem Telefon die ' + AMT[m[1]] + ' an.' };
-      var k = findeKontakt(m[1]);
-      if (k && k.mehrere) return { kind: 'kontakte' };
-      if (k) return { kind: kind, name: k.name, gesagt: m[1], unsicher: k.unsicher };
-      if (!bekannt && kind !== 'lesen') return { kind: kind, name: null, gesagt: m[1], unsicher: true };
-    }
-    return null;
-  }
-  /** Zuerst gleich geschrieben, dann gleich klingend: Vosk schreibt "Herta" auch als "härter". */
-  function findeKontakt(gesagt) {
-    var w = gesagt.split(' '), gleich = [], aehnlich = [];
-    kontakte.forEach(function (name) {
-      var teile = name.toLowerCase().replace(/[^a-zäöüßà-ÿ ]/g, ' ').split(/\s+/).filter(function (x) { return x.length > 1; });
-      if (w.every(function (x) { return teile.indexOf(x) >= 0; })) return gleich.push(name);
-      if (w.length === 1 && w[0].length >= 4 && teile.some(function (x) { return klingtGleich(w[0], x); }) ||
-        w.length === 2 && teile.length > 1 && w.every(function (x) { return teile.some(function (y) { return x === y || klingtGleich(x, y); }); })) aehnlich.push(name);
-    });
-    var l = gleich.length ? gleich : aehnlich;
-    if (!l.length) return null;
-    return l.length > 1 ? { mehrere: true } : { name: l[0], unsicher: !gleich.length };
-  }
-  function klingtGleich(a, b) {
-    if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 2) return false;
-    var x = code(a), y = code(b);
-    return x.length >= 2 && y.length >= 2 && (x === y || a[0] === b[0] && codeDist(x, y) <= 1);
+    return global.SeppPersonen ? global.SeppPersonen.lies(text, bekannt) : null;
   }
 
   // ---------- Websites und Schnapsen ----------
@@ -706,7 +639,7 @@
       var viaCmd = fromCommandGrammar(free, cmd, now);
       if (viaCmd) return viaCmd;
     }
-    if (!narrow || /^(anruf|nachricht|lesen|nachrichten|kontakte|notruf)$/.test(a.kind)) return a;
+    if (!narrow || /^(anruf|nachricht|lesen|nachrichten|kontakte|notruf|anrufwahl|nachrichtwahl)$/.test(a.kind)) return a;
     var nt = clean(narrow).replace(/\[unk\]/g, ' ').replace(/(^| )s( |$)/g, '$1es$2').replace(/\s+/g, ' ').trim();
     if (a.kind === 'weather') {
       // Tag aus dem engen Erkenner, wenn der freie keinen gehört hat
@@ -839,7 +772,6 @@
   vetoed = global.SeppTrace('vetoed', vetoed);
   soundsLike = global.SeppTrace('soundsLike', soundsLike);
   kontaktRequest = global.SeppTrace('kontaktRequest', kontaktRequest);
-  findeKontakt = global.SeppTrace('findeKontakt', findeKontakt);
-  global.SeppInnen = { LEAD: LEAD, IDIOM: IDIOM, INDOOR: INDOOR, MEDIA: MEDIA, BODY: BODY, STATEMENT_START: STATEMENT_START, STRONG: STRONG, WEAK: WEAK, CORE: CORE, CONTEXT: CONTEXT, GAME: GAME, GAME_DEAL: GAME_DEAL, GAME_ASR: GAME_ASR, GAME_VETO: GAME_VETO, SEARCH: SEARCH, OPEN: OPEN, QUESTION: QUESTION, PERSONAL: PERSONAL, HOUSE: HOUSE, PRIVATE_Q: PRIVATE_Q, KIN: KIN, SMALLTALK: SMALLTALK, TALK_START: TALK_START, P_LIST: P_LIST, P_NEW: P_NEW, P_CALL: P_CALL, P_CALL_KNOWN: P_CALL_KNOWN, P_MSG: P_MSG, P_MSG_KNOWN: P_MSG_KNOWN, P_READ: P_READ, P_NOT: P_NOT, has: has, rx: rx, cmdCore: cmdCore, code: code };
-  global.SeppIntent = { setKontakte: function (l) { kontakte = l || []; }, isSchnapsen: isSchnapsen, core: cmdCore, siteUrl: siteUrl, setBrowsing: function (b) { browsing = !!b; }, webRequest: webRequest, interpretBoth: interpretBoth, setOverlap: function (v) { MIN_OVERLAP = v; }, interpret: interpret, isWeather: isWeather, dayOf: dayOf, placeOf: placeOf, clean: clean };
+  global.SeppInnen = { LEAD: LEAD, IDIOM: IDIOM, INDOOR: INDOOR, MEDIA: MEDIA, BODY: BODY, STATEMENT_START: STATEMENT_START, STRONG: STRONG, WEAK: WEAK, CORE: CORE, CONTEXT: CONTEXT, GAME: GAME, GAME_DEAL: GAME_DEAL, GAME_ASR: GAME_ASR, GAME_VETO: GAME_VETO, SEARCH: SEARCH, OPEN: OPEN, QUESTION: QUESTION, PERSONAL: PERSONAL, HOUSE: HOUSE, PRIVATE_Q: PRIVATE_Q, KIN: KIN, SMALLTALK: SMALLTALK, TALK_START: TALK_START, has: has, rx: rx, cmdCore: cmdCore, code: code };
+  global.SeppIntent = { setKontakte: function (l) { global.SeppPersonen.setKontakte(l); }, isSchnapsen: isSchnapsen, core: cmdCore, siteUrl: siteUrl, setBrowsing: function (b) { browsing = !!b; }, webRequest: webRequest, interpretBoth: interpretBoth, setOverlap: function (v) { MIN_OVERLAP = v; }, interpret: interpret, isWeather: isWeather, dayOf: dayOf, placeOf: placeOf, clean: clean };
 })(typeof window !== 'undefined' ? window : globalThis);
